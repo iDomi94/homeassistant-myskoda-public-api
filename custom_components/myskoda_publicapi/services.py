@@ -13,19 +13,32 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    ATTR_AUTO_UNLOCK_PLUG,
+    ATTR_CHARGE_MODE,
     ATTR_DURATION,
+    ATTR_MAX_CHARGING_CURRENT,
+    ATTR_MIN_SOC,
+    ATTR_MIN_SOC_ENABLED,
+    ATTR_PROFILE_ID,
     ATTR_SPIN,
     ATTR_START_MODE,
+    ATTR_TARGET_SOC,
     ATTR_TEMPERATURE,
     ATTR_VIN,
     ATTR_WITHOUT_EXTERNAL_POWER,
     AUX_START_MODES,
+    CHARGE_MODES,
+    CHARGING_LIMIT_STEP,
     DOMAIN,
     MAX_AUX_HEATING_DURATION,
+    MAX_CHARGING_LIMIT,
     MAX_TARGET_TEMPERATURE,
     MIN_AUX_HEATING_DURATION,
+    MIN_CHARGING_LIMIT,
     MIN_TARGET_TEMPERATURE,
     SERVICE_REFRESH,
+    SERVICE_SET_CHARGE_MODE,
+    SERVICE_SET_CHARGING_LIMIT,
     SERVICE_START_ACTIVE_VENTILATION,
     SERVICE_START_AIR_CONDITIONING,
     SERVICE_START_AUXILIARY_HEATING,
@@ -34,9 +47,14 @@ from .const import (
     SERVICE_STOP_AIR_CONDITIONING,
     SERVICE_STOP_AUXILIARY_HEATING,
     SERVICE_STOP_CHARGING,
+    SERVICE_UPDATE_CHARGING_PROFILE,
 )
 from .coordinator import MySkodaCoordinator
-from .helpers import async_start_air_conditioning, async_start_auxiliary_heating
+from .helpers import (
+    async_start_air_conditioning,
+    async_start_auxiliary_heating,
+    build_charging_profile_update,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,6 +107,45 @@ AUXILIARY_HEATING_SCHEMA = vol.Schema(
         ),
         vol.Optional(ATTR_START_MODE): vol.In([m.lower() for m in AUX_START_MODES]),
         vol.Optional(ATTR_SPIN): cv.string,
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+
+def _charging_limit(value: object) -> int:
+    """Accept only the limits vehicles take: 50 to 100 in steps of 10."""
+    limit = vol.All(
+        vol.Coerce(int), vol.Range(min=MIN_CHARGING_LIMIT, max=MAX_CHARGING_LIMIT)
+    )(value)
+    if limit % CHARGING_LIMIT_STEP:
+        raise vol.Invalid(f"must be a multiple of {CHARGING_LIMIT_STEP}")
+    return limit
+
+
+SET_CHARGING_LIMIT_SCHEMA = vol.Schema(
+    {**TARGET_SCHEMA, vol.Required(ATTR_TARGET_SOC): _charging_limit},
+    extra=vol.ALLOW_EXTRA,
+)
+
+SET_CHARGE_MODE_SCHEMA = vol.Schema(
+    {
+        **TARGET_SCHEMA,
+        vol.Required(ATTR_CHARGE_MODE): vol.All(
+            cv.string, vol.Lower, vol.In([m.lower() for m in CHARGE_MODES])
+        ),
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+UPDATE_CHARGING_PROFILE_SCHEMA = vol.Schema(
+    {
+        **TARGET_SCHEMA,
+        vol.Optional(ATTR_PROFILE_ID): vol.Coerce(int),
+        vol.Optional(ATTR_TARGET_SOC): _charging_limit,
+        vol.Optional(ATTR_MAX_CHARGING_CURRENT): vol.In(["reduced", "maximum"]),
+        vol.Optional(ATTR_AUTO_UNLOCK_PLUG): vol.In(["permanent", "off"]),
+        vol.Optional(ATTR_MIN_SOC_ENABLED): cv.boolean,
+        vol.Optional(ATTR_MIN_SOC): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
     },
     extra=vol.ALLOW_EXTRA,
 )
@@ -208,6 +265,65 @@ async def _handle_start_auxiliary_heating(call: ServiceCall) -> None:
         )
 
 
+async def _handle_set_charging_limit(call: ServiceCall) -> None:
+    """Set the target state of charge."""
+    limit = call.data[ATTR_TARGET_SOC]
+    for coordinator, vin in _resolve_targets(call.hass, call):
+        await coordinator.async_send_command(
+            vin,
+            lambda c=coordinator, v=vin: c.api.async_set_charging_limit(v, limit),
+            "Setting the charging limit",
+        )
+
+
+async def _handle_set_charge_mode(call: ServiceCall) -> None:
+    """Change the charge mode."""
+    mode = call.data[ATTR_CHARGE_MODE].upper()
+    for coordinator, vin in _resolve_targets(call.hass, call):
+        await coordinator.async_send_command(
+            vin,
+            lambda c=coordinator, v=vin: c.api.async_set_charge_mode(v, mode),
+            "Changing the charge mode",
+        )
+
+
+def _profile_changes(data: dict) -> dict:
+    """Translate the action fields into ``ChargingProfileSettings`` fields."""
+    changes: dict = {}
+    if ATTR_TARGET_SOC in data:
+        changes["targetStateOfChargeInPercent"] = data[ATTR_TARGET_SOC]
+    if ATTR_MAX_CHARGING_CURRENT in data:
+        changes["maxChargingCurrent"] = data[ATTR_MAX_CHARGING_CURRENT].upper()
+    if ATTR_AUTO_UNLOCK_PLUG in data:
+        changes["autoUnlockPlugWhenCharged"] = data[ATTR_AUTO_UNLOCK_PLUG].upper()
+    minimum: dict = {}
+    if ATTR_MIN_SOC_ENABLED in data:
+        minimum["enabled"] = data[ATTR_MIN_SOC_ENABLED]
+    if ATTR_MIN_SOC in data:
+        minimum["minimumBatteryStateOfChargeInPercent"] = data[ATTR_MIN_SOC]
+    if minimum:
+        changes["minBatteryStateOfCharge"] = minimum
+    return changes
+
+
+async def _handle_update_charging_profile(call: ServiceCall) -> None:
+    """Change settings of a saved charging location."""
+    changes = _profile_changes(call.data)
+    if not changes:
+        raise HomeAssistantError("Nothing to change: pass at least one setting")
+    for coordinator, vin in _resolve_targets(call.hass, call):
+        profile = build_charging_profile_update(
+            coordinator, vin, call.data.get(ATTR_PROFILE_ID), changes
+        )
+        await coordinator.async_send_command(
+            vin,
+            lambda c=coordinator, v=vin, p=profile: c.api.async_update_charging_profile(
+                v, p
+            ),
+            "Updating the charging profile",
+        )
+
+
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
     """Register the integration's actions once."""
@@ -274,4 +390,22 @@ def async_register_services(hass: HomeAssistant) -> None:
             "Stopping active ventilation",
         ),
         BASE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_CHARGING_LIMIT,
+        _handle_set_charging_limit,
+        SET_CHARGING_LIMIT_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_CHARGE_MODE,
+        _handle_set_charge_mode,
+        SET_CHARGE_MODE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_CHARGING_PROFILE,
+        _handle_update_charging_profile,
+        UPDATE_CHARGING_PROFILE_SCHEMA,
     )

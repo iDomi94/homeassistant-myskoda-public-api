@@ -11,12 +11,14 @@ Die Integration nutzt ausschließlich den dokumentierten, öffentlichen Endpunkt
 externen Python-Abhängigkeiten.
 
 > **Status: Lesepfade gegen ein echtes Fahrzeug verifiziert, Fernbefehle noch nicht.**
-> Die API ist in der Beta (`1.0.0-beta.6`). Mit einem echten API-Key geprüft wurden: der
+> Unterstützt wird der API-Vertrag **1.2.0** (stabil seit 1.0.0, siehe
+> [Changelog](https://public.api.connect.skoda-auto.cz/docs/changelog)). Die Lesepfade
+> wurden noch gegen `1.0.0-beta.6` mit einem echten API-Key geprüft: der
 > vollständige Fahrzeug-Abruf, der Teilabruf `?include=info`, das Verhalten bei einer nicht
 > abgedeckten FIN, die `RateLimit-*`- und Ablauf-Header sowie das Fehlen eines
 > Fahrzeuglisten-Endpunkts. Die Antwort eines echten Enyaq liegt anonymisiert als
-> Test-Fixture bei. **Nicht** erprobt sind die acht `POST`-Befehle — die würden das Fahrzeug
-> tatsächlich bedienen.
+> Test-Fixture bei. **Nicht** erprobt sind die Fernbefehle (`POST`/`PUT`) — die würden das
+> Fahrzeug tatsächlich bedienen.
 
 ---
 
@@ -147,19 +149,21 @@ Fehlerantworten mit `401`/`403` verbrauchen kein Kontingent, alle anderen — au
 Jedes Fahrzeug wird ein eigenes Gerät; dazu kommt ein Dienst-Gerät *MySkoda PublicAPI* für
 Kontingent und Key-Status. Entitäten werden nur angelegt, wenn das Fahrzeug den zugehörigen
 Datenbereich überhaupt liefert — ein Diesel bekommt keine Lade-Entitäten, ein BEV keine
-Tank-Entitäten.
+Tank-Entitäten. Meldet das Fahrzeug seine unterstützten Fernbefehle (`operations`, ab API
+1.2.0), entstehen Schalter, Knöpfe und Einstellungen nur für die dort gelisteten Befehle.
 
 **An jeder Entität hängt der komplette Rohdaten-Abschnitt als Attribut.** Alles, wofür es
-keine eigene Entität gibt — und alles, was Škoda in der Beta noch nachreicht — ist damit ohne
+keine eigene Entität gibt — und alles, was Škoda künftig ergänzt — ist damit ohne
 Codeänderung in Home Assistant verfügbar.
 
 <details>
-<summary><b>Sensoren</b> (bis zu 70)</summary>
+<summary><b>Sensoren</b> (bis zu 72)</summary>
 
-* **Fahrzeug** — Kennzeichen, FIN, Kilometerstand, Zeitpunkt der letzten Abfrage, Anzahl Datenfehler
+* **Fahrzeug** — Kennzeichen, FIN, Kilometerstand, Zeitpunkt der letzten Abfrage, Anzahl
+  Datenfehler, unterstützte Fernbefehle (standardmäßig deaktiviert)
 * **Tank** (`fuelStatus`) — Fahrzeugtyp, Gesamtreichweite, AdBlue-Reichweite sowie Antriebsart,
   Reichweite, Tankfüllstand und Ladestand für primären und sekundären Antrieb
-* **Laden** (`charging`) — Ladezustand, Ladeart, Ladeleistung, Ladegeschwindigkeit,
+* **Laden** (`charging`) — Ladezustand (inkl. *Ladefehler*), Ursache des Ladefehlers, Ladeart, Ladeleistung, Ladegeschwindigkeit,
   Restladezeit, Zeitpunkt „voll“, Batterieladestand, elektrische Reichweite, Ziel-Ladestand,
   Batterieschonung, Steckerentriegelung, max. Ladestrom (Stufe und Ampere)
 * **Klima** (`airConditioning`) — Status, Zieltemperatur, erwartete Zielerreichung,
@@ -177,10 +181,10 @@ Codeänderung in Home Assistant verfügbar.
 </details>
 
 <details>
-<summary><b>Binärsensoren</b> (bis zu 21)</summary>
+<summary><b>Binärsensoren</b> (bis zu 23)</summary>
 
 Türen verriegelt · Türen · Fenster · Licht · Schiebedach · Kofferraum · Motorhaube · lädt ·
-Ladekabel angeschlossen · an gespeichertem Ort · Klimatisierung läuft · Scheibenheizung
+Ladekabel angeschlossen · Ladestecker-Verriegelung · Ladefehler · an gespeichertem Ort · Klimatisierung läuft · Scheibenheizung
 aktiviert · Front-/Heckscheibenheizung · Klimatisierung ohne externe Stromversorgung ·
 Klimatisierung beim Entriegeln · Standheizung läuft · Aktivlüftung läuft · in Bewegung ·
 API-Schlüssel läuft bald ab · Anfragelimit erreicht
@@ -194,16 +198,21 @@ API-Schlüssel läuft bald ab · Anfragelimit erreicht
 |---|---|
 | `switch` | Laden, Klimatisierung, Standheizung, Aktivlüftung, „Klimatisierung ohne externe Stromversorgung erlauben“ |
 | `climate` | Klimatisierung (Zieltemperatur, An/Aus), Standheizung (Zieltemperatur, Preset Heizen/Lüften) |
-| `number` | Zieltemperatur, Laufzeit Standheizung |
-| `select` | Startmodus Standheizung |
+| `number` | **Ladelimit** (50–100 %, wird ans Fahrzeug geschrieben), Zieltemperatur, Laufzeit Standheizung |
+| `select` | **Lademodus** (wird ans Fahrzeug geschrieben), Startmodus Standheizung |
 | `button` | Aktualisieren + je ein Start/Stopp-Knopf pro Funktion (standardmäßig deaktiviert) |
 | `device_tracker` | Parkposition (GPS, Adresse als Attribut) |
 | `image` | Fahrzeug-Render aus `renderUrl` |
 
-`number`, `select` und der Schalter „ohne externe Stromversorgung“ schreiben **nichts** ans
-Fahrzeug — die API kennt keine Endpunkte zum Ändern von Einstellungen. Sie halten die Werte,
-die Home Assistant beim **nächsten Startbefehl** mitschickt, und werden über Neustarts hinweg
-wiederhergestellt.
+*Ladelimit* und *Lademodus* ändern die Einstellung direkt im Fahrzeug (jede Änderung kostet
+eine Anfrage). Zieltemperatur, Laufzeit, Startmodus und der Schalter „ohne externe
+Stromversorgung“ schreiben dagegen **nichts** ans Fahrzeug — die API nimmt diese Werte nur
+mit einem Startbefehl an. Sie halten die Werte, die Home Assistant beim **nächsten
+Startbefehl** mitschickt, und werden über Neustarts hinweg wiederhergestellt.
+
+Zieltemperatur und Startmodus der Standheizung werden nur angeboten und mitgeschickt, wenn
+das Fahrzeug sie für `startAuxiliaryHeating` meldet — die API lehnt sie sonst seit 1.2.0 mit
+`422` ab.
 
 </details>
 
@@ -211,7 +220,8 @@ wiederhergestellt.
 
 `myskoda_publicapi.refresh` · `start_charging` · `stop_charging` · `start_air_conditioning` ·
 `stop_air_conditioning` · `start_auxiliary_heating` · `stop_auxiliary_heating` ·
-`start_active_ventilation` · `stop_active_ventilation`
+`start_active_ventilation` · `stop_active_ventilation` · `set_charging_limit` ·
+`set_charge_mode` · `update_charging_profile`
 
 Ziel wahlweise über das Feld `device_id` oder `vin`. Ohne Ziel gilt die Aktion für alle
 konfigurierten Fahrzeuge.
@@ -234,13 +244,35 @@ data:
   spin: "1234"   # optional, sonst aus den Optionen
 ```
 
+```yaml
+action: myskoda_publicapi.set_charging_limit
+data:
+  device_id: <Fahrzeug>
+  target_soc: 80   # 50–100 in Zehnerschritten
+```
+
+```yaml
+# Ändert nur die angegebenen Werte eines gespeicherten Ladeorts; der Rest des Profils
+# (Timer, bevorzugte Ladezeiten) wird unverändert mitgeschickt. Ohne profile_id gilt das
+# Profil am aktuellen Standort. Die IDs stehen am Sensor „Ladeprofile“.
+action: myskoda_publicapi.update_charging_profile
+data:
+  vin: TMBJB9NY5RF999999
+  profile_id: 123456
+  target_soc: 100
+  max_charging_current: reduced
+  min_soc_enabled: true
+  min_soc: 30
+```
+
 ## Grenzen der API
 
 Nicht möglich, weil die Public API es (noch) nicht anbietet:
 
 * **Ver-/Entriegeln**, Hupen, Lichthupe — nur Statusabfrage, kein `lock`-Endpunkt
-* **Einstellungen schreiben** — Ziel-Ladestand, Ladestrom, Ladeprofile und Timer sind
-  ausschließlich lesbar
+* **Weitere Einstellungen schreiben** — Ladelimit, Lademodus und Ladeprofile sind
+  änderbar; Batterieschonung, Steckerentriegelung und Ladestrom außerhalb der Ladeprofile
+  sowie Timer der Klimatisierung nicht
 * **Fahrten, Wartung, Fahrzeug-Score, Software-Version, Außentemperatur** — nicht Teil der
   Public API
 * **Fahrzeugliste zum API-Key** — deshalb der FIN-Schritt bei der Einrichtung
@@ -293,6 +325,6 @@ unverändert übernommen.
 pip install -r requirements-test.txt && pytest -q
 ```
 
-Was damit **nicht** abgedeckt ist: die acht `POST`-Befehle gegen ein echtes Fahrzeug, das
+Was damit **nicht** abgedeckt ist: die Fernbefehle (`POST`/`PUT`) gegen ein echtes Fahrzeug, das
 Verhalten bei erschöpftem Kontingent (`429`) und der Reauth mit einem tatsächlich
 abgelaufenen Schlüssel.

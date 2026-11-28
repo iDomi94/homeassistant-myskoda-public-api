@@ -34,7 +34,26 @@ VEHICLE_PARTS: Final = (
     "activeVentilation",
     "charging",
     "chargingProfiles",
+    "operations",
 )
+
+# Remote operations, named after the ``operationId`` of their endpoint. The
+# vehicle lists the ones it supports in ``operations`` (API 1.2.0).
+OP_START_CHARGING: Final = "startCharging"
+OP_STOP_CHARGING: Final = "stopCharging"
+OP_SET_CHARGING_LIMIT: Final = "setChargingLimit"
+OP_SET_CHARGE_MODE: Final = "setChargeMode"
+OP_UPDATE_CHARGING_PROFILE: Final = "updateChargingProfile"
+OP_START_AIR_CONDITIONING: Final = "startAirConditioning"
+OP_STOP_AIR_CONDITIONING: Final = "stopAirConditioning"
+OP_START_AUXILIARY_HEATING: Final = "startAuxiliaryHeating"
+OP_STOP_AUXILIARY_HEATING: Final = "stopAuxiliaryHeating"
+OP_START_ACTIVE_VENTILATION: Final = "startActiveVentilation"
+OP_STOP_ACTIVE_VENTILATION: Final = "stopActiveVentilation"
+
+# Vehicle-dependent request body fields of ``startAuxiliaryHeating``.
+PARAM_TARGET_TEMPERATURE: Final = "targetTemperature"
+PARAM_START_MODE: Final = "startMode"
 
 # Problem types (RFC 9457) documented by the API.
 PROBLEM_API_KEY_EXPIRED: Final = f"{API_BASE_URL}/problems/api-key-expired"
@@ -96,6 +115,21 @@ AUX_START_MODE_HEATING: Final = "HEATING"
 AUX_START_MODE_VENTILATION: Final = "VENTILATION"
 AUX_START_MODES: Final = (AUX_START_MODE_HEATING, AUX_START_MODE_VENTILATION)
 
+#: Vehicles "typically accept values between 50 and 100 in steps of 10".
+MIN_CHARGING_LIMIT: Final = 50
+MAX_CHARGING_LIMIT: Final = 100
+CHARGING_LIMIT_STEP: Final = 10
+
+CHARGE_MODES: Final = (
+    "MANUAL",
+    "TIMER",
+    "TIMER_CHARGING_WITH_CLIMATISATION",
+    "PREFERRED_CHARGING_TIMES",
+    "ONLY_OWN_CURRENT",
+    "IMMEDIATE_DISCHARGING",
+    "HOME_STORAGE_CHARGING",
+)
+
 # --- Services ----------------------------------------------------------------
 
 SERVICE_REFRESH: Final = "refresh"
@@ -107,6 +141,9 @@ SERVICE_START_AUXILIARY_HEATING: Final = "start_auxiliary_heating"
 SERVICE_STOP_AUXILIARY_HEATING: Final = "stop_auxiliary_heating"
 SERVICE_START_ACTIVE_VENTILATION: Final = "start_active_ventilation"
 SERVICE_STOP_ACTIVE_VENTILATION: Final = "stop_active_ventilation"
+SERVICE_SET_CHARGING_LIMIT: Final = "set_charging_limit"
+SERVICE_SET_CHARGE_MODE: Final = "set_charge_mode"
+SERVICE_UPDATE_CHARGING_PROFILE: Final = "update_charging_profile"
 
 ATTR_VIN: Final = "vin"
 ATTR_TEMPERATURE: Final = "temperature"
@@ -114,11 +151,23 @@ ATTR_WITHOUT_EXTERNAL_POWER: Final = "without_external_power"
 ATTR_DURATION: Final = "duration"
 ATTR_START_MODE: Final = "start_mode"
 ATTR_SPIN: Final = "spin"
+ATTR_TARGET_SOC: Final = "target_soc"
+ATTR_CHARGE_MODE: Final = "charge_mode"
+ATTR_PROFILE_ID: Final = "profile_id"
+ATTR_MAX_CHARGING_CURRENT: Final = "max_charging_current"
+ATTR_AUTO_UNLOCK_PLUG: Final = "auto_unlock_plug"
+ATTR_MIN_SOC_ENABLED: Final = "min_soc_enabled"
+ATTR_MIN_SOC: Final = "min_soc"
 
 # --- Value vocabularies ------------------------------------------------------
 
 CHARGING_STATES_ACTIVE: Final = frozenset({"CHARGING"})
 CHARGING_STATES_CABLE_DISCONNECTED: Final = frozenset({"CONNECT_CABLE"})
+CHARGING_STATE_ERROR: Final = "CHARGING_ERROR"
+PLUG_CONNECTED: Final = "CONNECTED"
+PLUG_DISCONNECTED: Final = "DISCONNECTED"
+PLUG_LOCKED: Final = "LOCKED"
+PLUG_UNLOCKED: Final = "UNLOCKED"
 
 AIR_CONDITIONING_STATES_ACTIVE: Final = frozenset(
     {"COOLING", "HEATING", "HEATING_AUXILIARY", "VENTILATION"}

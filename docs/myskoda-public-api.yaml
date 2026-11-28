@@ -1,14 +1,13 @@
 openapi: 3.0.3
 info:
-  title: MyŠkoda Public API (Beta)
+  title: MyŠkoda Public API
   description: |
-    **🧪 BETA - the contract is stabilizing and no further breaking changes are expected before the
-    final release, although they remain possible while the API is in beta. Some operations are not
-    yet implemented.**
-
     Public API for reading connected-vehicle data and remotely controlling Škoda vehicles. It
     enables third-party integrations, for example with smart-home platforms such as Home Assistant.
-  version: 1.0.0-beta.6
+
+    Changes between released versions are listed in the
+    [changelog](https://public.api.connect.skoda-auto.cz/docs/changelog).
+  version: 1.2.0
 servers:
 - url: https://public.api.connect.skoda-auto.cz
 tags:
@@ -26,8 +25,8 @@ paths:
       summary: Returns the vehicle and its current state.
       description: 'The endpoint delivers the vehicle together with its current state: status (doors,
         windows, lights), fuel status, odometer, air conditioning (including auxiliary heating
-        and active ventilation), charging, charging profiles (saved charging locations) and parking
-        position.
+        and active ventilation), charging, charging profiles (saved charging locations), parking
+        position and the remote operations the vehicle supports.
         The response can be limited to selected parts of the data using the `include` query
         parameter.'
       operationId: getVehicle
@@ -160,6 +159,151 @@ paths:
           $ref: '#/components/responses/403OperationForbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '422':
+          $ref: '#/components/responses/422OperationNotPossible'
+        '429':
+          $ref: '#/components/responses/429TooManyRequests'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+      security:
+      - apiKeyAuth: []
+  /api/v1/vehicles/{vin}/charging/limit:
+    put:
+      tags:
+      - Charging
+      summary: Sets the charging limit for a given vehicle.
+      operationId: setChargingLimit
+      parameters:
+      - $ref: '#/components/parameters/VinPathParameter'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargingLimit'
+        required: true
+      responses:
+        '202':
+          description: Request to set the charging limit was performed.
+          headers:
+            X-API-Key-Expires-At:
+              $ref: '#/components/headers/ApiKeyExpiresAt'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403OperationForbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '422':
+          $ref: '#/components/responses/422OperationNotPossible'
+        '429':
+          $ref: '#/components/responses/429TooManyRequests'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+      security:
+      - apiKeyAuth: []
+  /api/v1/vehicles/{vin}/charging/mode:
+    put:
+      tags:
+      - Charging
+      summary: Change the charge mode for a given vehicle.
+      operationId: setChargeMode
+      parameters:
+      - $ref: '#/components/parameters/VinPathParameter'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargeMode'
+        required: true
+      responses:
+        '202':
+          description: Request to change the charge mode was performed.
+          headers:
+            X-API-Key-Expires-At:
+              $ref: '#/components/headers/ApiKeyExpiresAt'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403OperationForbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '422':
+          $ref: '#/components/responses/422OperationNotPossible'
+        '429':
+          $ref: '#/components/responses/429TooManyRequests'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+      security:
+      - apiKeyAuth: []
+  /api/v1/vehicles/{vin}/charging-profiles/{id}:
+    put:
+      tags:
+      - Charging
+      summary: Updates a charging profile of a given vehicle.
+      description: The vehicle applies the submitted profile as a whole, so send the complete
+        profile - e.g. as returned by `GET /api/v1/vehicles/{vin}?include=chargingProfiles` - with
+        the desired fields changed. A `404` is returned when either the vehicle or its charging
+        profile with the given id is unknown.
+      operationId: updateChargingProfile
+      parameters:
+      - $ref: '#/components/parameters/VinPathParameter'
+      - $ref: '#/components/parameters/ChargingProfileIdPathParameter'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargingProfile'
+        required: true
+      responses:
+        '202':
+          description: Request to update the charging profile was performed.
+          headers:
+            X-API-Key-Expires-At:
+              $ref: '#/components/headers/ApiKeyExpiresAt'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403OperationForbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
         '422':
           $ref: '#/components/responses/422OperationNotPossible'
         '429':
@@ -440,6 +584,7 @@ components:
       - activeVentilation
       - charging
       - chargingProfiles
+      - operations
     VehicleResponse:
       type: object
       description: The vehicle with all available data, and a summary of errors that occurred while the data was gathered.
@@ -496,6 +641,16 @@ components:
           $ref: '#/components/schemas/Charging'
         chargingProfiles:
           $ref: '#/components/schemas/ChargingProfiles'
+        operations:
+          type: array
+          description: |
+            Remote operations the vehicle supports, derived from the vehicle's capabilities. An
+            operation is listed when the vehicle supports it; it may still be temporarily rejected
+            when executed (e.g. while the vehicle is in workshop mode). When the supported
+            operations could not be determined, `operations` is omitted and `errors` contains
+            `OPERATIONS_UNAVAILABLE`.
+          items:
+            $ref: '#/components/schemas/VehicleOperation'
     VehicleStatus:
       type: object
       description: |
@@ -830,7 +985,18 @@ components:
           example: true
     StartAuxiliaryHeatingConfiguration:
       type: object
-      description: Configuration with details needed for starting auxiliary heating.
+      description: |
+        Configuration with details needed for starting auxiliary heating. Some fields can be sent
+        only to a vehicle that supports them; such a field is listed in the
+        `vehicleDependentParameters` of the vehicle's `startAuxiliaryHeating` operation:
+          * `targetTemperature` - the vehicle can set the target temperature of its auxiliary
+            heating.
+          * `startMode` - the vehicle can choose the start mode of its auxiliary heating.
+
+        Send such a field only when the list names it. For a vehicle that does not list it, a
+        request with the field is rejected with 422 and the problem type
+        https://public.api.connect.skoda-auto.cz/problems/operation-not-supported; start the
+        auxiliary heating without the field instead.
       properties:
         targetTemperature:
           $ref: '#/components/schemas/TargetTemperature'
@@ -846,7 +1012,9 @@ components:
         startMode:
           type: string
           description: |
-            Start mode of the auxiliary heating device. Possible values are:
+            Start mode of the auxiliary heating device. Send it only when the `startAuxiliaryHeating`
+            operation of the vehicle lists `startMode` in its `vehicleDependentParameters`.
+            Possible values are:
               * HEATING
               * VENTILATION
           example: HEATING
@@ -901,14 +1069,57 @@ components:
         state:
           type: string
           description: |
-            Charging state. Possible values are:
+            Charging state, derived from the charging process state and the plug state the vehicle
+            reports, using the same rules as the MyŠkoda app. Possible values are:
               * CONNECT_CABLE
               * CHARGING
               * CONSERVING
               * READY_FOR_CHARGING
               * DISCHARGING
               * CHARGING_INTERRUPTED
+              * CHARGING_ERROR
+            New values may be added over time, so clients must tolerate values they do not
+            recognize.
+
+            `CHARGING_ERROR` means that the vehicle reports a charging error while the cable is not
+            disconnected, for example when a phase of the charging station is switched off during
+            charging. `chargingErrorReason` then tells the cause, if the vehicle reports one.
+
+            The field is omitted when the reported combination has no published name. This happens
+            in everyday situations, for example when the cable is plugged in and unlocked while no
+            charging process runs, or when the vehicle reports its charging status as invalid, for
+            example shortly after a drive. No entry is added to the `errors` list in that case.
+            An omitted state never means the plug was reported as disconnected - a disconnected plug
+            is always reported as `CONNECT_CABLE`. Read `plugConnectionState` to tell whether the
+            cable is plugged in, and treat an omitted state as unknown rather than as any specific
+            state.
           example: READY_FOR_CHARGING
+        chargingErrorReason:
+          type: string
+          description: |
+            Cause of the charging error, as the vehicle reports it. Possible values are:
+              * OFF
+              * CHARGING_TO_DEPARTURE_TIME_FINISHED
+              * IMMEDIATELY_CHARGING_FINISHED
+              * OPTIMISED_CHARGING_FINISHED
+              * CHARGING_TO_DEPARTURE_TIME_ACTIVE
+              * IMMEDIATELY_CHARGING_ACTIVE
+              * OPTIMISED_CHARGING_ACTIVE
+              * CHARGING_TO_DEPARTURE_TIME_WAITING
+              * OPTIMISED_CHARGING_WAITING
+              * NO_GRID_VOLTAGE
+              * ERROR_LOCK
+              * ERROR_CHARGING_SYSTEM
+              * INITIALIZATION_CHARGING_COMMUNICATION
+              * IMMEDIATELY_OPTIMISED_CHARGING_ACTIVE
+              * IMMEDIATELY_OPTIMISED_CHARGING_FINISHED
+              * EMERGENCY_CHARGING
+              * CHARGING_INTERRUPT_BY_USER
+              * PLUG_RELEASABLE
+            New values may be added over time, so clients must tolerate values they do not
+            recognize. The field is present only when `state` is `CHARGING_ERROR` and the vehicle
+            reports a cause.
+          example: ERROR_CHARGING_SYSTEM
         chargeType:
           type: string
           description: |
@@ -919,6 +1130,25 @@ components:
             New values may be added over time, so clients must tolerate values they do not
             recognize.
           example: DC
+        plugConnectionState:
+          type: string
+          description: |
+            Connection state of the charging cable plugs, as the vehicle reports it. Possible values
+            are:
+              * CONNECTED
+              * DISCONNECTED
+            New values may be added over time, so clients must tolerate values they do not
+            recognize. The field is omitted when the vehicle reports no usable value.
+          example: CONNECTED
+        plugLockState:
+          type: string
+          description: |
+            Lock state of the charging cable plugs, as the vehicle reports it. Possible values are:
+              * LOCKED
+              * UNLOCKED
+            New values may be added over time, so clients must tolerate values they do not
+            recognize. The field is omitted when the vehicle reports no usable value.
+          example: LOCKED
         battery:
           $ref: '#/components/schemas/BatteryStatus'
     BatteryStatus:
@@ -1012,6 +1242,39 @@ components:
           maximum: 32
           description: Maximum charging current limit in ampere. Can acquire values 5, 10, 13 or 32.
           example: 10
+    ChargingLimit:
+      type: object
+      description: Charging limit to set for the vehicle.
+      properties:
+        targetStateOfChargeInPercent:
+          type: integer
+          format: int32
+          description: |
+            Target state of charge in percent. Vehicles typically accept values between 50 and 100
+            in steps of 10 and reject other values.
+          minimum: 1
+          maximum: 100
+          example: 80
+      required:
+      - targetStateOfChargeInPercent
+    ChargeMode:
+      type: object
+      description: Charge mode to set for the vehicle.
+      properties:
+        chargeMode:
+          type: string
+          description: |
+            Charge mode. Possible values are:
+              * MANUAL
+              * TIMER
+              * TIMER_CHARGING_WITH_CLIMATISATION
+              * PREFERRED_CHARGING_TIMES
+              * ONLY_OWN_CURRENT
+              * IMMEDIATE_DISCHARGING
+              * HOME_STORAGE_CHARGING
+          example: MANUAL
+      required:
+      - chargeMode
     ChargingProfiles:
       type: object
       description: |
@@ -1241,6 +1504,56 @@ components:
       format: date-time
       description: Timestamp when the data was last captured and sent by the vehicle. Standard ISO 8601 format.
       example: '2021-06-01T12:00:00Z'
+    VehicleOperation:
+      type: object
+      description: A remote operation the vehicle supports. Additional fields (e.g. the current
+        availability state of the operation) may be added in the future.
+      properties:
+        name:
+          type: string
+          description: |
+            Identifies the operation; matches the `operationId` of the corresponding endpoint of
+            this API. Additional values may be added over time. Possible values are:
+              * startCharging
+              * stopCharging
+              * setChargingLimit
+              * setChargeMode
+              * updateChargingProfile
+              * startAirConditioning
+              * stopAirConditioning
+              * startAuxiliaryHeating
+              * stopAuxiliaryHeating
+              * startActiveVentilation
+              * stopActiveVentilation
+          example: startCharging
+        vehicleDependentParameters:
+          type: array
+          description: |
+            Request body fields of the operation whose support depends on the vehicle. A field is
+            listed when the vehicle supports it; send it only then. Fields of the operation that
+            are not vehicle-dependent are never listed and are always accepted. The list is empty
+            when the operation has no such field or the vehicle supports none of them.
+          items:
+            $ref: '#/components/schemas/VehicleDependentParameter'
+      required:
+      - name
+      - vehicleDependentParameters
+    VehicleDependentParameter:
+      type: object
+      description: A request body field of an operation whose support depends on the vehicle.
+      properties:
+        name:
+          type: string
+          description: |
+            Name of the request body field. Additional values may be added over time. Possible
+            values are:
+              * targetTemperature - of `startAuxiliaryHeating`, when the vehicle can set the target
+                temperature of its auxiliary heating
+              * startMode - of `startAuxiliaryHeating`, when the vehicle can choose the start mode
+                of its auxiliary heating
+          example: targetTemperature
+      required:
+      - name
     VehicleError:
       type: object
       description: |
@@ -1282,6 +1595,7 @@ components:
               * CHARGING_PROFILES_UNSUPPORTED - charging profiles are not supported
               * CHARGING_PROFILES_DISABLED - charging profiles are supported, but currently disabled
               * CHARGING_PROFILES_UNAVAILABLE - charging profiles could not be retrieved
+              * OPERATIONS_UNAVAILABLE - the supported operations could not be determined
           example: CHARGING_UNAVAILABLE
         description:
           type: string
@@ -1337,6 +1651,15 @@ components:
         maxLength: 17
         minLength: 17
         example: TMBJB9NY5RF999999
+    ChargingProfileIdPathParameter:
+      name: id
+      in: path
+      description: Identifier of the charging profile.
+      required: true
+      schema:
+        type: integer
+        format: int64
+        example: 123456
   responses:
     400BadRequest:
       description: Bad request (e.g. an unknown `include` value or a malformed request body).
@@ -1420,6 +1743,19 @@ components:
             title: Not Found
             status: 404
             detail: No vehicle found for VIN TMBJB9NY5RF999999.
+    412PreconditionFailed:
+      description: The charging profile id in the URL does not match the id in the request body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: about:blank
+            title: Precondition Failed
+            status: 412
+            detail: Charging profile id in the URL (123456) does not match the id in the request
+              body (654321).
+            instance: /api/v1/vehicles/TMBJB9NY5RF999999/charging-profiles/123456
     422OperationNotPossible:
       description: |
         The vehicle cannot execute the operation. The problem type is

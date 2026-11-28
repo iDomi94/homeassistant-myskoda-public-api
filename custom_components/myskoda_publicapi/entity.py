@@ -33,6 +33,9 @@ class MySkodaEntityDescriptionMixin:
     attrs_fn: Callable[[VehicleState], dict[str, Any] | None] | None = None
     #: Override the default "is the part present" check.
     exists_fn: Callable[[VehicleState], bool] | None = None
+    #: Remote operations the entity sends. When the vehicle lists its supported
+    #: operations and any of these is missing, the entity is not created.
+    operations: tuple[str, ...] = ()
 
 
 class MySkodaVehicleEntity(CoordinatorEntity[MySkodaCoordinator]):
@@ -154,6 +157,13 @@ def entity_exists(state: VehicleState, description: Any) -> bool:
     data = state.data
     if data is None:
         return False
+
+    # Only an explicit "not listed" removes the entity. Without the
+    # ``operations`` part -- an older response, or OPERATIONS_UNAVAILABLE --
+    # the entity is kept and the API decides when the command is sent.
+    for operation in getattr(description, "operations", ()):
+        if data.supports_operation(operation) is False:
+            return False
 
     parts = [p for p in (getattr(description, "part", None),) if p]
     parts.extend(getattr(description, "required_parts", ()))
