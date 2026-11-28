@@ -136,7 +136,31 @@
           "conserving": "Conserving",
           "ready_for_charging": "Ready for charging",
           "discharging": "Discharging",
-          "charging_interrupted": "Charging interrupted"
+          "charging_interrupted": "Charging interrupted",
+          "charging_error": "Charging error"
+        }
+      },
+      "charging_error_reason": {
+        "name": "Charging error reason",
+        "state": {
+          "off": "Off",
+          "charging_to_departure_time_finished": "Charging to departure time finished",
+          "immediately_charging_finished": "Immediate charging finished",
+          "optimised_charging_finished": "Optimised charging finished",
+          "charging_to_departure_time_active": "Charging to departure time active",
+          "immediately_charging_active": "Immediate charging active",
+          "optimised_charging_active": "Optimised charging active",
+          "charging_to_departure_time_waiting": "Charging to departure time waiting",
+          "optimised_charging_waiting": "Optimised charging waiting",
+          "no_grid_voltage": "No grid voltage",
+          "error_lock": "Plug lock error",
+          "error_charging_system": "Charging system error",
+          "initialization_charging_communication": "Initialising charging communication",
+          "immediately_optimised_charging_active": "Immediate optimised charging active",
+          "immediately_optimised_charging_finished": "Immediate optimised charging finished",
+          "emergency_charging": "Emergency charging",
+          "charging_interrupt_by_user": "Interrupted by user",
+          "plug_releasable": "Plug releasable"
         }
       },
       "charge_type": {
@@ -379,6 +403,9 @@
       "charging_profiles_captured_at": {
         "name": "Charging profiles captured at"
       },
+      "supported_operations": {
+        "name": "Supported remote operations"
+      },
       "last_updated": {
         "name": "Last updated"
       },
@@ -425,6 +452,12 @@
       },
       "charging_cable_connected": {
         "name": "Charging cable"
+      },
+      "charging_plug_lock": {
+        "name": "Charging plug lock"
+      },
+      "charging_error": {
+        "name": "Charging error"
       },
       "vehicle_in_saved_location": {
         "name": "At a saved location"
@@ -489,6 +522,9 @@
       }
     },
     "number": {
+      "charging_limit": {
+        "name": "Charging limit"
+      },
       "target_temperature_setting": {
         "name": "Target temperature"
       },
@@ -500,6 +536,18 @@
       }
     },
     "select": {
+      "charge_mode": {
+        "name": "Charge mode",
+        "state": {
+          "manual": "Manual",
+          "timer": "Timer",
+          "timer_charging_with_climatisation": "Timer charging with climatisation",
+          "preferred_charging_times": "Preferred charging times",
+          "only_own_current": "Only own current",
+          "immediate_discharging": "Immediate discharging",
+          "home_storage_charging": "Home storage charging"
+        }
+      },
       "auxiliary_heating_start_mode_setting": {
         "name": "Auxiliary heating start mode",
         "state": {
@@ -697,6 +745,105 @@
           "name": "VIN",
           "description": "Limit the action to this VIN."
         }
+      }
+    },
+    "set_charging_limit": {
+      "name": "Set charging limit",
+      "description": "Sets the target state of charge. Vehicles typically accept 50–100 % in steps of 10.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The vehicles to act on. Defaults to every configured vehicle."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Limit the action to this VIN."
+        },
+        "target_soc": {
+          "name": "Charging limit",
+          "description": "Target state of charge in percent."
+        }
+      }
+    },
+    "set_charge_mode": {
+      "name": "Set charge mode",
+      "description": "Changes the charge mode of the vehicle.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The vehicles to act on. Defaults to every configured vehicle."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Limit the action to this VIN."
+        },
+        "charge_mode": {
+          "name": "Charge mode",
+          "description": "The mode must be offered by the vehicle (see the charge mode entity)."
+        }
+      }
+    },
+    "update_charging_profile": {
+      "name": "Update charging profile",
+      "description": "Changes settings of a saved charging location. All other settings of the profile are sent unchanged.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The vehicles to act on. Defaults to every configured vehicle."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Limit the action to this VIN."
+        },
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Id of the charging profile (see the charging profiles sensor). Defaults to the profile at the vehicle's current position."
+        },
+        "target_soc": {
+          "name": "Charging limit",
+          "description": "Target state of charge in percent for this location."
+        },
+        "max_charging_current": {
+          "name": "Maximum charging current",
+          "description": "Reduced or maximum AC charging current."
+        },
+        "auto_unlock_plug": {
+          "name": "Unlock plug when charged",
+          "description": "Release the plug automatically once charging has finished."
+        },
+        "min_soc_enabled": {
+          "name": "Minimum charge level",
+          "description": "Charge immediately while the battery is below the minimum charge level."
+        },
+        "min_soc": {
+          "name": "Minimum charge level value",
+          "description": "Charge immediately below this state of charge."
+        }
+      }
+    }
+  },
+  "selector": {
+    "charge_mode": {
+      "options": {
+        "manual": "Manual",
+        "timer": "Timer",
+        "timer_charging_with_climatisation": "Timer charging with climatisation",
+        "preferred_charging_times": "Preferred charging times",
+        "only_own_current": "Only own current",
+        "immediate_discharging": "Immediate discharging",
+        "home_storage_charging": "Home storage charging"
+      }
+    },
+    "max_charging_current": {
+      "options": {
+        "reduced": "Reduced",
+        "maximum": "Maximum"
+      }
+    },
+    "auto_unlock_plug": {
+      "options": {
+        "permanent": "Permanent",
+        "off": "Off"
       }
     }
   }

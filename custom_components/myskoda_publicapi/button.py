@@ -10,6 +10,16 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import (
+    OP_START_ACTIVE_VENTILATION,
+    OP_START_AIR_CONDITIONING,
+    OP_START_AUXILIARY_HEATING,
+    OP_START_CHARGING,
+    OP_STOP_ACTIVE_VENTILATION,
+    OP_STOP_AIR_CONDITIONING,
+    OP_STOP_AUXILIARY_HEATING,
+    OP_STOP_CHARGING,
+)
 from .coordinator import MySkodaCoordinator, MySkodaPublicApiConfigEntry
 from .entity import MySkodaEntityDescriptionMixin, MySkodaVehicleEntity, entity_exists
 from .helpers import async_start_air_conditioning, async_start_auxiliary_heating
@@ -30,6 +40,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="start_charging",
         translation_key="start_charging",
+        operations=(OP_START_CHARGING,),
         part="charging",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -40,6 +51,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="stop_charging",
         translation_key="stop_charging",
+        operations=(OP_STOP_CHARGING,),
         part="charging",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -50,6 +62,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="start_air_conditioning",
         translation_key="start_air_conditioning",
+        operations=(OP_START_AIR_CONDITIONING,),
         part="airConditioning",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -60,6 +73,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="stop_air_conditioning",
         translation_key="stop_air_conditioning",
+        operations=(OP_STOP_AIR_CONDITIONING,),
         part="airConditioning",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -70,6 +84,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="start_auxiliary_heating",
         translation_key="start_auxiliary_heating",
+        operations=(OP_START_AUXILIARY_HEATING,),
         part="auxiliaryHeating",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -80,6 +95,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="stop_auxiliary_heating",
         translation_key="stop_auxiliary_heating",
+        operations=(OP_STOP_AUXILIARY_HEATING,),
         part="auxiliaryHeating",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -90,6 +106,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="start_active_ventilation",
         translation_key="start_active_ventilation",
+        operations=(OP_START_ACTIVE_VENTILATION,),
         part="activeVentilation",
         expose_raw=False,
         entity_registry_enabled_default=False,
@@ -100,6 +117,7 @@ BUTTONS: tuple[MySkodaButtonDescription, ...] = (
     MySkodaButtonDescription(
         key="stop_active_ventilation",
         translation_key="stop_active_ventilation",
+        operations=(OP_STOP_ACTIVE_VENTILATION,),
         part="activeVentilation",
         expose_raw=False,
         entity_registry_enabled_default=False,

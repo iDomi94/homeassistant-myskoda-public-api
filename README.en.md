@@ -10,11 +10,14 @@ The integration uses only the documented, public endpoint with an **API key from
 MyŠkoda app** — no credentials, no internal endpoints, no external Python dependencies.
 
 > **Status: read paths verified against a real vehicle, remote commands not yet.**
-> The API is in beta (`1.0.0-beta.6`). Verified with a real API key: the full vehicle
+> Supports API contract **1.2.0** (stable since 1.0.0, see the
+> [changelog](https://public.api.connect.skoda-auto.cz/docs/changelog)). The read paths
+> were verified against `1.0.0-beta.6` with a real API key: the full vehicle
 > request, the partial request `?include=info`, the behaviour for a VIN that is not
 > covered, the `RateLimit-*` and expiry headers, and the absence of a vehicle-list
 > endpoint. The response of a real Enyaq ships anonymised as a test fixture. **Not**
-> exercised are the eight `POST` commands — those would actually operate the vehicle.
+> exercised are the remote commands (`POST`/`PUT`) — those would actually operate the
+> vehicle.
 
 ---
 
@@ -145,19 +148,22 @@ Error responses with `401`/`403` do not consume quota, all others — including 
 Every vehicle becomes its own device; on top of that there is a service device *MySkoda
 PublicAPI* for quota and key status. Entities are only created when the vehicle actually
 delivers the corresponding data section — a diesel gets no charging entities, a BEV no
-fuel entities.
+fuel entities. When the vehicle reports its supported remote operations (`operations`,
+since API 1.2.0), switches, buttons, and settings are only created for the listed ones.
 
 **Every entity carries the complete raw data section as an attribute.** Everything without
-a dedicated entity — and everything Škoda still adds during the beta — is therefore
+a dedicated entity — and everything Škoda adds in the future — is therefore
 available in Home Assistant without a code change.
 
 <details>
-<summary><b>Sensors</b> (up to 70)</summary>
+<summary><b>Sensors</b> (up to 72)</summary>
 
-* **Vehicle** — license plate, VIN, mileage, time of the last poll, number of data errors
+* **Vehicle** — license plate, VIN, mileage, time of the last poll, number of data errors,
+  supported remote operations (disabled by default)
 * **Fuel** (`fuelStatus`) — car type, total range, AdBlue range, plus engine type, range,
   fuel level, and state of charge for the primary and secondary engine
-* **Charging** (`charging`) — charging state, charge type, charging power, charging rate,
+* **Charging** (`charging`) — charging state (including *charging error*), charging error
+  reason, charge type, charging power, charging rate,
   remaining charging time, "fully charged at", battery state of charge, electric range,
   target state of charge, battery care, plug unlocking, maximum charge current (level and
   amperes)
@@ -177,10 +183,10 @@ available in Home Assistant without a code change.
 </details>
 
 <details>
-<summary><b>Binary sensors</b> (up to 21)</summary>
+<summary><b>Binary sensors</b> (up to 23)</summary>
 
 Doors locked · doors · windows · lights · sunroof · trunk · bonnet · charging · charging
-cable · at a saved location · air conditioning running · window heating enabled ·
+cable · charging plug lock · charging error · at a saved location · air conditioning running · window heating enabled ·
 front/rear window heating · air conditioning without external power · air conditioning at
 unlock · auxiliary heating running · active ventilation running · in motion · API key
 expiring · rate limit reached
@@ -194,15 +200,21 @@ expiring · rate limit reached
 |---|---|
 | `switch` | charging, air conditioning, auxiliary heating, active ventilation, "allow air conditioning without external power" |
 | `climate` | air conditioning (target temperature, on/off), auxiliary heating (target temperature, preset heating/ventilation) |
-| `number` | target temperature, auxiliary heating duration |
-| `select` | auxiliary heating start mode |
+| `number` | **charging limit** (50–100 %, written to the vehicle), target temperature, auxiliary heating duration |
+| `select` | **charge mode** (written to the vehicle), auxiliary heating start mode |
 | `button` | refresh + one start/stop button per function (disabled by default) |
 | `device_tracker` | parking position (GPS, address as an attribute) |
 | `image` | vehicle render from `renderUrl` |
 
-`number`, `select`, and the "without external power" switch write **nothing** to the
-vehicle — the API has no endpoints for changing settings. They hold the values Home
-Assistant sends along with the **next start command**, and are restored across restarts.
+*Charging limit* and *charge mode* change the setting in the vehicle directly (each change
+costs one request). Target temperature, duration, start mode, and the "without external
+power" switch write **nothing** to the vehicle — the API only accepts these values as part
+of a start command. They hold the values Home Assistant sends along with the **next start
+command**, and are restored across restarts.
+
+The auxiliary heating's target temperature and start mode are only offered and sent when
+the vehicle lists them for `startAuxiliaryHeating` — since 1.2.0 the API rejects them with
+`422` otherwise.
 
 </details>
 
@@ -210,7 +222,8 @@ Assistant sends along with the **next start command**, and are restored across r
 
 `myskoda_publicapi.refresh` · `start_charging` · `stop_charging` · `start_air_conditioning` ·
 `stop_air_conditioning` · `start_auxiliary_heating` · `stop_auxiliary_heating` ·
-`start_active_ventilation` · `stop_active_ventilation`
+`start_active_ventilation` · `stop_active_ventilation` · `set_charging_limit` ·
+`set_charge_mode` · `update_charging_profile`
 
 Target either via the `device_id` field or `vin`. Without a target the action applies to
 all configured vehicles.
@@ -233,13 +246,35 @@ data:
   spin: "1234"   # optional, otherwise taken from the options
 ```
 
+```yaml
+action: myskoda_publicapi.set_charging_limit
+data:
+  device_id: <vehicle>
+  target_soc: 80   # 50–100 in steps of 10
+```
+
+```yaml
+# Changes only the given values of a saved charging location; the rest of the profile
+# (timers, preferred charging times) is sent unchanged. Without profile_id the profile at
+# the current position is used. The ids are on the "Charging profiles" sensor.
+action: myskoda_publicapi.update_charging_profile
+data:
+  vin: TMBJB9NY5RF999999
+  profile_id: 123456
+  target_soc: 100
+  max_charging_current: reduced
+  min_soc_enabled: true
+  min_soc: 30
+```
+
 ## Limits of the API
 
 Not possible, because the Public API does not (yet) offer it:
 
 * **Locking/unlocking**, honking, flashing the lights — status only, no `lock` endpoint
-* **Writing settings** — target state of charge, charge current, charging profiles, and
-  timers are read-only
+* **Writing further settings** — charging limit, charge mode, and charging profiles can be
+  changed; battery care, plug unlocking, and charge current outside the charging profiles,
+  as well as climate timers, cannot
 * **Trips, maintenance, vehicle score, software version, outside temperature** — not part
   of the Public API
 * **Vehicle list for an API key** — hence the VIN step during setup
@@ -291,5 +326,5 @@ omits, the actual enum values, and the mixed timestamp formats are taken over un
 pip install -r requirements-test.txt && pytest -q
 ```
 
-What this does **not** cover: the eight `POST` commands against a real vehicle, the
+What this does **not** cover: the remote commands (`POST`/`PUT`) against a real vehicle, the
 behaviour when the quota is exhausted (`429`), and reauth with an actually expired key.

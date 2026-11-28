@@ -177,3 +177,116 @@ stop_active_ventilation:
       example: TMBJB9NY5RF999999
       selector:
         text:
+
+set_charging_limit:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: myskoda_publicapi
+          multiple: true
+    vin:
+      required: false
+      example: TMBJB9NY5RF999999
+      selector:
+        text:
+    target_soc:
+      required: true
+      example: 80
+      selector:
+        number:
+          min: 50
+          max: 100
+          step: 10
+          unit_of_measurement: "%"
+          mode: slider
+
+set_charge_mode:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: myskoda_publicapi
+          multiple: true
+    vin:
+      required: false
+      example: TMBJB9NY5RF999999
+      selector:
+        text:
+    charge_mode:
+      required: true
+      selector:
+        select:
+          translation_key: charge_mode
+          options:
+            - manual
+            - timer
+            - timer_charging_with_climatisation
+            - preferred_charging_times
+            - only_own_current
+            - immediate_discharging
+            - home_storage_charging
+
+update_charging_profile:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: myskoda_publicapi
+          multiple: true
+    vin:
+      required: false
+      example: TMBJB9NY5RF999999
+      selector:
+        text:
+    profile_id:
+      required: false
+      example: 123456
+      selector:
+        number:
+          min: 0
+          max: 9223372036854775807
+          mode: box
+    target_soc:
+      required: false
+      example: 80
+      selector:
+        number:
+          min: 50
+          max: 100
+          step: 10
+          unit_of_measurement: "%"
+          mode: slider
+    max_charging_current:
+      required: false
+      selector:
+        select:
+          translation_key: max_charging_current
+          options:
+            - reduced
+            - maximum
+    auto_unlock_plug:
+      required: false
+      selector:
+        select:
+          translation_key: auto_unlock_plug
+          options:
+            - permanent
+            - "off"
+    min_soc_enabled:
+      required: false
+      selector:
+        boolean:
+    min_soc:
+      required: false
+      example: 50
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 5
+          unit_of_measurement: "%"
+          mode: slider

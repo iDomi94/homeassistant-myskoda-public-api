@@ -8,6 +8,9 @@
     "start_auxiliary_heating": "mdi:radiator",
     "stop_auxiliary_heating": "mdi:radiator-off",
     "start_active_ventilation": "mdi:fan",
-    "stop_active_ventilation": "mdi:fan-off"
+    "stop_active_ventilation": "mdi:fan-off",
+    "set_charging_limit": "mdi:battery-charging-80",
+    "set_charge_mode": "mdi:ev-plug-type2",
+    "update_charging_profile": "mdi:map-marker-radius"
   }
 }

@@ -136,7 +136,31 @@
           "conserving": "Erhaltungsladung",
           "ready_for_charging": "Bereit zum Laden",
           "discharging": "Entlädt",
-          "charging_interrupted": "Laden unterbrochen"
+          "charging_interrupted": "Laden unterbrochen",
+          "charging_error": "Ladefehler"
+        }
+      },
+      "charging_error_reason": {
+        "name": "Ursache Ladefehler",
+        "state": {
+          "off": "Aus",
+          "charging_to_departure_time_finished": "Laden bis Abfahrtszeit beendet",
+          "immediately_charging_finished": "Sofortladen beendet",
+          "optimised_charging_finished": "Optimiertes Laden beendet",
+          "charging_to_departure_time_active": "Laden bis Abfahrtszeit aktiv",
+          "immediately_charging_active": "Sofortladen aktiv",
+          "optimised_charging_active": "Optimiertes Laden aktiv",
+          "charging_to_departure_time_waiting": "Laden bis Abfahrtszeit wartet",
+          "optimised_charging_waiting": "Optimiertes Laden wartet",
+          "no_grid_voltage": "Keine Netzspannung",
+          "error_lock": "Fehler Steckerverriegelung",
+          "error_charging_system": "Fehler Ladesystem",
+          "initialization_charging_communication": "Ladekommunikation wird initialisiert",
+          "immediately_optimised_charging_active": "Optimiertes Sofortladen aktiv",
+          "immediately_optimised_charging_finished": "Optimiertes Sofortladen beendet",
+          "emergency_charging": "Notladung",
+          "charging_interrupt_by_user": "Vom Nutzer unterbrochen",
+          "plug_releasable": "Stecker freigebbar"
         }
       },
       "charge_type": {
@@ -379,6 +403,9 @@
       "charging_profiles_captured_at": {
         "name": "Ladeprofile erfasst am"
       },
+      "supported_operations": {
+        "name": "Unterstützte Fernbefehle"
+      },
       "last_updated": {
         "name": "Zuletzt aktualisiert"
       },
@@ -425,6 +452,12 @@
       },
       "charging_cable_connected": {
         "name": "Ladekabel"
+      },
+      "charging_plug_lock": {
+        "name": "Ladestecker-Verriegelung"
+      },
+      "charging_error": {
+        "name": "Ladefehler"
       },
       "vehicle_in_saved_location": {
         "name": "An gespeichertem Ort"
@@ -489,6 +522,9 @@
       }
     },
     "number": {
+      "charging_limit": {
+        "name": "Ladelimit"
+      },
       "target_temperature_setting": {
         "name": "Zieltemperatur"
       },
@@ -500,6 +536,18 @@
       }
     },
     "select": {
+      "charge_mode": {
+        "name": "Lademodus",
+        "state": {
+          "manual": "Manuell",
+          "timer": "Timer",
+          "timer_charging_with_climatisation": "Timer-Laden mit Klimatisierung",
+          "preferred_charging_times": "Bevorzugte Ladezeiten",
+          "only_own_current": "Nur eigener Strom",
+          "immediate_discharging": "Sofortiges Entladen",
+          "home_storage_charging": "Laden des Heimspeichers"
+        }
+      },
       "auxiliary_heating_start_mode_setting": {
         "name": "Startmodus Standheizung",
         "state": {
@@ -697,6 +745,105 @@
           "name": "FIN",
           "description": "Aktion auf diese FIN begrenzen."
         }
+      }
+    },
+    "set_charging_limit": {
+      "name": "Ladelimit setzen",
+      "description": "Setzt den Ziel-Ladestand. Fahrzeuge akzeptieren üblicherweise 50–100 % in Zehnerschritten.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Die Fahrzeuge, auf die die Aktion wirkt. Standard: alle eingerichteten Fahrzeuge."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Aktion auf diese FIN begrenzen."
+        },
+        "target_soc": {
+          "name": "Ladelimit",
+          "description": "Ziel-Ladestand in Prozent."
+        }
+      }
+    },
+    "set_charge_mode": {
+      "name": "Lademodus setzen",
+      "description": "Ändert den Lademodus des Fahrzeugs.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Die Fahrzeuge, auf die die Aktion wirkt. Standard: alle eingerichteten Fahrzeuge."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Aktion auf diese FIN begrenzen."
+        },
+        "charge_mode": {
+          "name": "Lademodus",
+          "description": "Das Fahrzeug muss den Modus anbieten (siehe Entität Lademodus)."
+        }
+      }
+    },
+    "update_charging_profile": {
+      "name": "Ladeprofil ändern",
+      "description": "Ändert Einstellungen eines gespeicherten Ladeorts. Alle übrigen Einstellungen des Profils werden unverändert mitgesendet.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Die Fahrzeuge, auf die die Aktion wirkt. Standard: alle eingerichteten Fahrzeuge."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Aktion auf diese FIN begrenzen."
+        },
+        "profile_id": {
+          "name": "Profil-ID",
+          "description": "ID des Ladeprofils (siehe Sensor Ladeprofile). Standard: das Profil am aktuellen Standort des Fahrzeugs."
+        },
+        "target_soc": {
+          "name": "Ladelimit",
+          "description": "Ziel-Ladestand in Prozent für diesen Ort."
+        },
+        "max_charging_current": {
+          "name": "Maximaler Ladestrom",
+          "description": "Reduzierter oder maximaler AC-Ladestrom."
+        },
+        "auto_unlock_plug": {
+          "name": "Stecker nach dem Laden entriegeln",
+          "description": "Gibt den Stecker nach Ladeende automatisch frei."
+        },
+        "min_soc_enabled": {
+          "name": "Mindestladestand",
+          "description": "Sofort laden, solange die Batterie unter dem Mindestladestand liegt."
+        },
+        "min_soc": {
+          "name": "Wert Mindestladestand",
+          "description": "Unterhalb dieses Ladestands wird sofort geladen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "charge_mode": {
+      "options": {
+        "manual": "Manuell",
+        "timer": "Timer",
+        "timer_charging_with_climatisation": "Timer-Laden mit Klimatisierung",
+        "preferred_charging_times": "Bevorzugte Ladezeiten",
+        "only_own_current": "Nur eigener Strom",
+        "immediate_discharging": "Sofortiges Entladen",
+        "home_storage_charging": "Laden des Heimspeichers"
+      }
+    },
+    "max_charging_current": {
+      "options": {
+        "reduced": "Reduziert",
+        "maximum": "Maximal"
+      }
+    },
+    "auto_unlock_plug": {
+      "options": {
+        "permanent": "Dauerhaft",
+        "off": "Aus"
       }
     }
   }

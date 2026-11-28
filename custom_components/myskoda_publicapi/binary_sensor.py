@@ -20,8 +20,13 @@ from .const import (
     ACTIVE_VENTILATION_STATES_ACTIVE,
     AIR_CONDITIONING_STATES_ACTIVE,
     AUXILIARY_HEATING_STATES_ACTIVE,
+    CHARGING_STATE_ERROR,
     CHARGING_STATES_ACTIVE,
     CHARGING_STATES_CABLE_DISCONNECTED,
+    PLUG_CONNECTED,
+    PLUG_DISCONNECTED,
+    PLUG_LOCKED,
+    PLUG_UNLOCKED,
 )
 from .coordinator import MySkodaCoordinator, MySkodaPublicApiConfigEntry, VehicleState
 from .entity import (
@@ -71,15 +76,49 @@ def _boolean(path: str) -> Callable[[VehicleState], bool | None]:
 def _cable_connected(state: VehicleState) -> bool | None:
     """Report whether a charging cable is plugged in.
 
-    The API has no dedicated plug sensor; ``CONNECT_CABLE`` is the state that
-    asks the user to plug one in, so anything else means it is connected.
+    ``plugConnectionState`` (API 1.1.0) is the vehicle's own answer. Older
+    responses only carry the derived charging state, where ``CONNECT_CABLE``
+    asks the user to plug a cable in and anything else means one is connected.
+    """
+    if state.data is None:
+        return None
+    plug = clean_value(
+        nested_get(state.data.raw, "charging.status.plugConnectionState")
+    )
+    if plug == PLUG_CONNECTED:
+        return True
+    if plug == PLUG_DISCONNECTED:
+        return False
+    value = clean_value(nested_get(state.data.raw, "charging.status.state"))
+    if value is None:
+        return None
+    return value not in CHARGING_STATES_CABLE_DISCONNECTED
+
+
+def _plug_unlocked(state: VehicleState) -> bool | None:
+    """Lock device class semantics: ``True`` means the plug is unlocked."""
+    if state.data is None:
+        return None
+    lock = clean_value(nested_get(state.data.raw, "charging.status.plugLockState"))
+    if lock == PLUG_UNLOCKED:
+        return True
+    if lock == PLUG_LOCKED:
+        return False
+    return None
+
+
+def _charging_error(state: VehicleState) -> bool | None:
+    """Whether the vehicle reports a charging error.
+
+    An omitted charging state is unknown rather than "no error" -- the API
+    documents that it is left out for unnamed combinations.
     """
     if state.data is None:
         return None
     value = clean_value(nested_get(state.data.raw, "charging.status.state"))
     if value is None:
         return None
-    return value not in CHARGING_STATES_CABLE_DISCONNECTED
+    return value == CHARGING_STATE_ERROR
 
 
 VEHICLE_BINARY_SENSORS: tuple[MySkodaBinarySensorDescription, ...] = (
@@ -151,6 +190,28 @@ VEHICLE_BINARY_SENSORS: tuple[MySkodaBinarySensorDescription, ...] = (
         part="charging",
         device_class=BinarySensorDeviceClass.PLUG,
         value_fn=_cable_connected,
+    ),
+    MySkodaBinarySensorDescription(
+        key="charging_plug_lock",
+        translation_key="charging_plug_lock",
+        part="charging",
+        expose_raw=False,
+        device_class=BinarySensorDeviceClass.LOCK,
+        value_fn=_plug_unlocked,
+    ),
+    MySkodaBinarySensorDescription(
+        key="charging_error",
+        translation_key="charging_error",
+        part="charging",
+        expose_raw=False,
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        attrs_fn=lambda state: {
+            "reason": nested_get(
+                state.data.raw if state.data else {},
+                "charging.status.chargingErrorReason",
+            )
+        },
+        value_fn=_charging_error,
     ),
     MySkodaBinarySensorDescription(
         key="vehicle_in_saved_location",

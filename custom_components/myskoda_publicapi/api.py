@@ -2,9 +2,10 @@
 
 The whole contract is documented at
 https://public.api.connect.skoda-auto.cz/docs -- this module deliberately keeps
-the payloads as plain dictionaries. The API is still in beta and new fields are
-expected; passing the raw payload through means new data shows up as entity
-attributes without a code change.
+the payloads as plain dictionaries. The contract (1.2.0 at the time of writing)
+explicitly allows new fields and enum values to be added; passing the raw
+payload through means new data shows up as entity attributes without a code
+change.
 """
 
 from __future__ import annotations
@@ -77,6 +78,10 @@ class MySkodaNotFoundError(MySkodaApiError):
 
 class MySkodaOperationNotPossibleError(MySkodaApiError):
     """The vehicle cannot execute the operation (HTTP 422). Retrying will not help."""
+
+
+class MySkodaPreconditionFailedError(MySkodaApiError):
+    """The request contradicts itself, e.g. a profile id mismatch (HTTP 412)."""
 
 
 class MySkodaRateLimitError(MySkodaApiError):
@@ -191,6 +196,48 @@ class VehicleData:
         reported = set(self.error_types)
         return any(t in reported for t in types)
 
+    @property
+    def operations(self) -> dict[str, frozenset[str]] | None:
+        """Remote operations the vehicle supports, with their optional fields.
+
+        Maps each operation name (the ``operationId`` of its endpoint) onto the
+        vehicle-dependent request body fields the vehicle accepts. ``None``
+        means the API did not say -- an older response, or
+        ``OPERATIONS_UNAVAILABLE`` -- and callers must not read that as "no
+        operation is supported".
+        """
+        raw = self.raw.get("operations")
+        if not isinstance(raw, list):
+            return None
+        result: dict[str, frozenset[str]] = {}
+        for item in raw:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            params = item.get("vehicleDependentParameters")
+            result[item["name"]] = frozenset(
+                p["name"]
+                for p in (params if isinstance(params, list) else [])
+                if isinstance(p, dict) and isinstance(p.get("name"), str)
+            )
+        return result
+
+    def supports_operation(self, name: str) -> bool | None:
+        """Whether the vehicle supports an operation; ``None`` if unknown."""
+        operations = self.operations
+        if operations is None:
+            return None
+        return name in operations
+
+    def supports_parameter(self, operation: str, parameter: str) -> bool | None:
+        """Whether an operation accepts a vehicle-dependent field.
+
+        ``None`` if the supported operations are unknown.
+        """
+        operations = self.operations
+        if operations is None:
+            return None
+        return parameter in operations.get(operation, frozenset())
+
 
 class MySkodaPublicApi:
     """Client for the MyŠkoda Public API, authenticated with an API key."""
@@ -298,6 +345,40 @@ class MySkodaPublicApi:
         """Stop charging."""
         await self._request("POST", f"/api/v1/vehicles/{vin}/charging/stop")
 
+    async def async_set_charging_limit(self, vin: str, target_soc: int) -> None:
+        """Set the target state of charge in percent."""
+        await self._request(
+            "PUT",
+            f"/api/v1/vehicles/{vin}/charging/limit",
+            json={"targetStateOfChargeInPercent": int(target_soc)},
+        )
+
+    async def async_set_charge_mode(self, vin: str, charge_mode: str) -> None:
+        """Change the charge mode, e.g. ``MANUAL`` or ``TIMER``."""
+        await self._request(
+            "PUT",
+            f"/api/v1/vehicles/{vin}/charging/mode",
+            json={"chargeMode": charge_mode},
+        )
+
+    async def async_update_charging_profile(
+        self, vin: str, profile: dict[str, Any]
+    ) -> None:
+        """Replace a charging profile.
+
+        The vehicle applies the profile as a whole, so ``profile`` must be the
+        complete profile as read from ``chargingProfiles`` with the desired
+        fields changed.
+        """
+        profile_id = profile.get("id")
+        if profile_id is None:
+            raise MySkodaApiError("A charging profile needs an id to be updated")
+        await self._request(
+            "PUT",
+            f"/api/v1/vehicles/{vin}/charging-profiles/{profile_id}",
+            json=profile,
+        )
+
     async def async_start_air_conditioning(
         self,
         vin: str,
@@ -392,6 +473,8 @@ def _error_for(response: ClientResponse, body: Any) -> MySkodaApiError:
         return MySkodaForbiddenError(message, **kwargs)
     if status == HTTPStatus.NOT_FOUND:
         return MySkodaNotFoundError(message, **kwargs)
+    if status == HTTPStatus.PRECONDITION_FAILED:
+        return MySkodaPreconditionFailedError(message, **kwargs)
     if status == HTTPStatus.UNPROCESSABLE_ENTITY:
         return MySkodaOperationNotPossibleError(message, **kwargs)
     if status == HTTPStatus.TOO_MANY_REQUESTS:

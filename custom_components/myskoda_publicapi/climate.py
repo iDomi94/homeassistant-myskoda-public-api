@@ -23,11 +23,21 @@ from .const import (
     AUXILIARY_HEATING_STATES_ACTIVE,
     MAX_TARGET_TEMPERATURE,
     MIN_TARGET_TEMPERATURE,
+    OP_START_AIR_CONDITIONING,
+    OP_START_AUXILIARY_HEATING,
+    OP_STOP_AIR_CONDITIONING,
+    OP_STOP_AUXILIARY_HEATING,
+    PARAM_START_MODE,
+    PARAM_TARGET_TEMPERATURE,
     TARGET_TEMPERATURE_STEP,
 )
 from .coordinator import MySkodaPublicApiConfigEntry
 from .entity import MySkodaEntityDescriptionMixin, MySkodaVehicleEntity, entity_exists
-from .helpers import async_start_air_conditioning, async_start_auxiliary_heating
+from .helpers import (
+    async_start_air_conditioning,
+    async_start_auxiliary_heating,
+    supports_aux_parameter,
+)
 from .utils import clean_value
 
 TEMPERATURE_UNITS = {
@@ -72,12 +82,14 @@ AIR_CONDITIONING_DESCRIPTION = MySkodaClimateDescription(
     key="air_conditioning",
     translation_key="air_conditioning",
     part="airConditioning",
+    operations=(OP_START_AIR_CONDITIONING, OP_STOP_AIR_CONDITIONING),
 )
 
 AUXILIARY_HEATING_DESCRIPTION = MySkodaClimateDescription(
     key="auxiliary_heating",
     translation_key="auxiliary_heating",
     part="auxiliaryHeating",
+    operations=(OP_START_AUXILIARY_HEATING, OP_STOP_AUXILIARY_HEATING),
 )
 
 
@@ -230,17 +242,30 @@ class MySkodaAuxiliaryHeating(MySkodaClimateBase):
 
     Starting it needs the S-PIN, which is configured in the integration options.
     The preset selects whether the heater runs in heating or ventilation mode.
+    Target temperature and preset are only offered when the vehicle lists the
+    matching field for ``startAuxiliaryHeating`` (or does not report its
+    operations at all).
     """
 
     temperature_path = "auxiliaryHeating.targetTemperature"
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
-    _attr_preset_modes = [PRESET_HEATING, PRESET_VENTILATION]
-    _attr_supported_features = (
-        ClimateEntityFeature.TARGET_TEMPERATURE
-        | ClimateEntityFeature.PRESET_MODE
-        | ClimateEntityFeature.TURN_ON
-        | ClimateEntityFeature.TURN_OFF
-    )
+
+    @property
+    def supported_features(self) -> ClimateEntityFeature:
+        """Offer only what the vehicle accepts in the start command."""
+        features = ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
+        if supports_aux_parameter(self.coordinator, self.vin, PARAM_TARGET_TEMPERATURE):
+            features |= ClimateEntityFeature.TARGET_TEMPERATURE
+        if self.preset_modes:
+            features |= ClimateEntityFeature.PRESET_MODE
+        return features
+
+    @property
+    def preset_modes(self) -> list[str] | None:
+        """Heating or ventilation, if the vehicle lets us choose."""
+        if supports_aux_parameter(self.coordinator, self.vin, PARAM_START_MODE):
+            return [PRESET_HEATING, PRESET_VENTILATION]
+        return None
 
     @property
     def hvac_mode(self) -> HVACMode | None:
@@ -263,6 +288,8 @@ class MySkodaAuxiliaryHeating(MySkodaClimateBase):
     @property
     def preset_mode(self) -> str | None:
         """The mode the heater will start in."""
+        if not self.preset_modes:
+            return None
         return START_MODE_PRESETS.get(
             self.coordinator_settings.auxiliary_heating_start_mode
         )

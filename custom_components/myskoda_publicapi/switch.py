@@ -22,6 +22,14 @@ from .const import (
     AIR_CONDITIONING_STATES_ACTIVE,
     AUXILIARY_HEATING_STATES_ACTIVE,
     CHARGING_STATES_ACTIVE,
+    OP_START_ACTIVE_VENTILATION,
+    OP_START_AIR_CONDITIONING,
+    OP_START_AUXILIARY_HEATING,
+    OP_START_CHARGING,
+    OP_STOP_ACTIVE_VENTILATION,
+    OP_STOP_AIR_CONDITIONING,
+    OP_STOP_AUXILIARY_HEATING,
+    OP_STOP_CHARGING,
 )
 from .coordinator import MySkodaCoordinator, MySkodaPublicApiConfigEntry, VehicleState
 from .entity import (
@@ -61,6 +69,7 @@ SWITCHES: tuple[MySkodaSwitchDescription, ...] = (
     MySkodaSwitchDescription(
         key="charging",
         translation_key="charging",
+        operations=(OP_START_CHARGING, OP_STOP_CHARGING),
         part="charging",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:ev-station",
@@ -72,6 +81,7 @@ SWITCHES: tuple[MySkodaSwitchDescription, ...] = (
     MySkodaSwitchDescription(
         key="air_conditioning",
         translation_key="air_conditioning",
+        operations=(OP_START_AIR_CONDITIONING, OP_STOP_AIR_CONDITIONING),
         part="airConditioning",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:air-conditioner",
@@ -83,6 +93,7 @@ SWITCHES: tuple[MySkodaSwitchDescription, ...] = (
     MySkodaSwitchDescription(
         key="auxiliary_heating",
         translation_key="auxiliary_heating",
+        operations=(OP_START_AUXILIARY_HEATING, OP_STOP_AUXILIARY_HEATING),
         part="auxiliaryHeating",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:radiator",
@@ -94,6 +105,7 @@ SWITCHES: tuple[MySkodaSwitchDescription, ...] = (
     MySkodaSwitchDescription(
         key="active_ventilation",
         translation_key="active_ventilation",
+        operations=(OP_START_ACTIVE_VENTILATION, OP_STOP_ACTIVE_VENTILATION),
         part="activeVentilation",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:fan",
@@ -164,6 +176,7 @@ _WITHOUT_EXTERNAL_POWER = MySkodaSwitchDescription(
     expose_raw=False,
     entity_category=EntityCategory.CONFIG,
     icon="mdi:power-plug-off-outline",
+    operations=(OP_START_AIR_CONDITIONING,),
     operation="Air conditioning without external power",
     value_fn=lambda state: state.settings.air_conditioning_without_external_power,
     turn_on_fn=lambda c, vin: _unsupported(),

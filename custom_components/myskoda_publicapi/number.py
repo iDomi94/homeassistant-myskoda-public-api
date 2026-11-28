@@ -1,9 +1,9 @@
 """Number entities for the MySkoda PublicAPI integration.
 
-The public API exposes no endpoints for writing vehicle settings, so the
-per-vehicle numbers hold the parameters Home Assistant sends with the next
-remote command; their values are restored across restarts. The polling
-interval is here too, so automations can change it.
+The charging limit is written to the vehicle (``PUT .../charging/limit``).
+Climate parameters can only be sent with a start command, so those numbers
+hold the values Home Assistant sends next; they are restored across restarts.
+The polling interval is here too, so automations can change it.
 """
 
 from __future__ import annotations
@@ -18,21 +18,32 @@ from homeassistant.components.number import (
     NumberMode,
     RestoreNumber,
 )
-from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfTemperature,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
+    CHARGING_LIMIT_STEP,
     CONF_POLL_INTERVAL,
     MAX_AUX_HEATING_DURATION,
+    MAX_CHARGING_LIMIT,
     MAX_POLL_INTERVAL,
     MAX_TARGET_TEMPERATURE,
     MIN_AUX_HEATING_DURATION,
+    MIN_CHARGING_LIMIT,
     MIN_POLL_INTERVAL,
     MIN_TARGET_TEMPERATURE,
+    OP_SET_CHARGING_LIMIT,
+    OP_START_AUXILIARY_HEATING,
+    PARAM_TARGET_TEMPERATURE,
     TARGET_TEMPERATURE_STEP,
 )
-from .coordinator import CommandSettings, MySkodaPublicApiConfigEntry
+from .coordinator import CommandSettings, MySkodaPublicApiConfigEntry, VehicleState
 from .entity import (
     MySkodaEntityDescriptionMixin,
     MySkodaHubEntity,
@@ -59,20 +70,29 @@ def _set_aux_duration(settings: CommandSettings, value: float) -> None:
     settings.auxiliary_heating_duration_minutes = int(value)
 
 
+def _target_temperature_exists(state: VehicleState) -> bool:
+    """Present whenever a climate function accepts a target temperature."""
+    data = state.data
+    if data is None:
+        return False
+    if isinstance(data.raw.get("airConditioning"), dict):
+        return True
+    return (
+        isinstance(data.raw.get("auxiliaryHeating"), dict)
+        and data.supports_parameter(
+            OP_START_AUXILIARY_HEATING, PARAM_TARGET_TEMPERATURE
+        )
+        is not False
+    )
+
+
 NUMBERS: tuple[MySkodaNumberDescription, ...] = (
     MySkodaNumberDescription(
         key="target_temperature_setting",
         translation_key="target_temperature_setting",
         part=None,
         expose_raw=False,
-        # Present whenever the vehicle has any climate function to command.
-        exists_fn=lambda state: (
-            state.data is not None
-            and any(
-                isinstance(state.data.raw.get(part), dict)
-                for part in ("airConditioning", "auxiliaryHeating")
-            )
-        ),
+        exists_fn=lambda state: _target_temperature_exists(state),
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
         device_class=NumberDeviceClass.TEMPERATURE,
@@ -99,6 +119,28 @@ NUMBERS: tuple[MySkodaNumberDescription, ...] = (
         value_fn=lambda settings: settings.auxiliary_heating_duration_minutes,
         set_fn=_set_aux_duration,
     ),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class MySkodaVehicleNumberDescription(
+    NumberEntityDescription, MySkodaEntityDescriptionMixin
+):
+    """Describes a number backed by a vehicle setting."""
+
+
+CHARGING_LIMIT_DESCRIPTION = MySkodaVehicleNumberDescription(
+    key="charging_limit",
+    part="charging",
+    operations=(OP_SET_CHARGING_LIMIT,),
+    expose_raw=False,
+    translation_key="charging_limit",
+    native_min_value=MIN_CHARGING_LIMIT,
+    native_max_value=MAX_CHARGING_LIMIT,
+    native_step=CHARGING_LIMIT_STEP,
+    native_unit_of_measurement=PERCENTAGE,
+    mode=NumberMode.SLIDER,
+    icon="mdi:battery-charging-80",
 )
 
 
@@ -131,6 +173,11 @@ async def async_setup_entry(
         for description in NUMBERS
         if entity_exists(state, description)
     ]
+    entities.extend(
+        MySkodaChargingLimitNumber(coordinator, vin, CHARGING_LIMIT_DESCRIPTION)
+        for vin, state in coordinator.vehicles.items()
+        if entity_exists(state, CHARGING_LIMIT_DESCRIPTION)
+    )
     entities.append(MySkodaPollIntervalNumber(coordinator, POLL_INTERVAL_DESCRIPTION))
     async_add_entities(entities)
 
@@ -177,6 +224,26 @@ class MySkodaNumber(MySkodaVehicleEntity, RestoreNumber):
         """Store a new value."""
         self.entity_description.set_fn(self.coordinator.settings(self.vin), value)
         self.async_write_ha_state()
+
+
+class MySkodaChargingLimitNumber(MySkodaVehicleEntity, NumberEntity):
+    """The target state of charge, written to the vehicle."""
+
+    entity_description: MySkodaVehicleNumberDescription
+
+    @property
+    def native_value(self) -> float | None:
+        """The limit the vehicle currently reports."""
+        value = self.get("charging.settings.targetStateOfChargeInPercent")
+        return value if isinstance(value, (int, float)) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Send the new limit to the vehicle."""
+        await self.coordinator.async_send_command(
+            self.vin,
+            lambda: self.coordinator.api.async_set_charging_limit(self.vin, int(value)),
+            "Setting the charging limit",
+        )
 
 
 class MySkodaPollIntervalNumber(MySkodaHubEntity, NumberEntity):

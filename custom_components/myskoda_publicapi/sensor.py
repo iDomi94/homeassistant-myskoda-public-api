@@ -100,6 +100,27 @@ CHARGING_STATE_OPTIONS = [
     "ready_for_charging",
     "discharging",
     "charging_interrupted",
+    "charging_error",
+]
+CHARGING_ERROR_REASON_OPTIONS = [
+    "off",
+    "charging_to_departure_time_finished",
+    "immediately_charging_finished",
+    "optimised_charging_finished",
+    "charging_to_departure_time_active",
+    "immediately_charging_active",
+    "optimised_charging_active",
+    "charging_to_departure_time_waiting",
+    "optimised_charging_waiting",
+    "no_grid_voltage",
+    "error_lock",
+    "error_charging_system",
+    "initialization_charging_communication",
+    "immediately_optimised_charging_active",
+    "immediately_optimised_charging_finished",
+    "emergency_charging",
+    "charging_interrupt_by_user",
+    "plug_releasable",
 ]
 CHARGE_TYPE_OPTIONS = ["ac", "dc", "off"]
 CAR_TYPE_OPTIONS = ["hybrid", "gasoline", "diesel", "cng", "lpg"]
@@ -303,6 +324,14 @@ VEHICLE_SENSORS: tuple[MySkodaSensorDescription, ...] = (
         CHARGING_STATE_OPTIONS,
         part="charging",
         value_fn=_path("charging.status.state"),
+    ),
+    _enum(
+        "charging_error_reason",
+        CHARGING_ERROR_REASON_OPTIONS,
+        part="charging",
+        expose_raw=False,
+        icon="mdi:ev-station",
+        value_fn=_path("charging.status.chargingErrorReason"),
     ),
     _enum(
         "charge_type",
@@ -721,6 +750,32 @@ VEHICLE_SENSORS: tuple[MySkodaSensorDescription, ...] = (
         value_fn=_timestamp("chargingProfiles.carCapturedTimestamp"),
     ),
     # --- Per-vehicle diagnostics ------------------------------------------
+    MySkodaSensorDescription(
+        key="supported_operations",
+        translation_key="supported_operations",
+        part=None,
+        expose_raw=False,
+        exists_fn=lambda state: (
+            state.data is not None and state.data.operations is not None
+        ),
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        icon="mdi:remote",
+        attrs_fn=lambda state: {
+            "operations": {
+                name: sorted(params)
+                for name, params in sorted((state.data.operations or {}).items())
+            }
+            if state.data
+            else {}
+        },
+        value_fn=lambda state: (
+            len(state.data.operations)
+            if state.data and state.data.operations is not None
+            else None
+        ),
+    ),
     MySkodaSensorDescription(
         key="last_updated",
         translation_key="last_updated",
