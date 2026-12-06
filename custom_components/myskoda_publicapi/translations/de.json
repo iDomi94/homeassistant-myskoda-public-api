@@ -554,6 +554,16 @@
           "heating": "Heizen",
           "ventilation": "Lüften"
         }
+      },
+      "charging_current": {
+        "name": "Ladestrom",
+        "state": {
+          "reduced": "Reduziert",
+          "maximum": "Maximal"
+        }
+      },
+      "charging_current_ampere": {
+        "name": "Ladestrombegrenzung"
       }
     },
     "button": {
@@ -818,6 +828,28 @@
         "min_soc": {
           "name": "Wert Mindestladestand",
           "description": "Unterhalb dieses Ladestands wird sofort geladen."
+        }
+      }
+    },
+    "set_charging_current": {
+      "name": "Ladestrom setzen",
+      "description": "Setzt den AC-Ladestrom. Genau ein Feld angeben: Das Fahrzeug akzeptiert entweder eine Stufe oder eine Grenze in Ampere (siehe Sensor Unterstützte Fernbefehle).",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Die Fahrzeuge, auf die die Aktion wirkt. Standard: alle eingerichteten Fahrzeuge."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Aktion auf diese FIN begrenzen."
+        },
+        "charging_current": {
+          "name": "Ladestrom",
+          "description": "Reduziert oder maximal."
+        },
+        "max_current_ampere": {
+          "name": "Ladestrombegrenzung",
+          "description": "Grenze in Ampere: 5, 10, 13 oder 32."
         }
       }
     }

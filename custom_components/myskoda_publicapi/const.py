@@ -41,6 +41,7 @@ VEHICLE_PARTS: Final = (
 # vehicle lists the ones it supports in ``operations`` (API 1.2.0).
 OP_START_CHARGING: Final = "startCharging"
 OP_STOP_CHARGING: Final = "stopCharging"
+OP_SET_CHARGING_CURRENT: Final = "setChargingCurrent"
 OP_SET_CHARGING_LIMIT: Final = "setChargingLimit"
 OP_SET_CHARGE_MODE: Final = "setChargeMode"
 OP_UPDATE_CHARGING_PROFILE: Final = "updateChargingProfile"
@@ -54,6 +55,10 @@ OP_STOP_ACTIVE_VENTILATION: Final = "stopActiveVentilation"
 # Vehicle-dependent request body fields of ``startAuxiliaryHeating``.
 PARAM_TARGET_TEMPERATURE: Final = "targetTemperature"
 PARAM_START_MODE: Final = "startMode"
+# Vehicle-dependent request body fields of ``setChargingCurrent``; a vehicle
+# lists exactly one of them (API 1.3.0).
+PARAM_CHARGING_CURRENT: Final = "chargingCurrent"
+PARAM_MAX_CHARGING_CURRENT_AMPERE: Final = "maxChargingCurrentAmpere"
 
 # Problem types (RFC 9457) documented by the API.
 PROBLEM_API_KEY_EXPIRED: Final = f"{API_BASE_URL}/problems/api-key-expired"
@@ -120,6 +125,9 @@ MIN_CHARGING_LIMIT: Final = 50
 MAX_CHARGING_LIMIT: Final = 100
 CHARGING_LIMIT_STEP: Final = 10
 
+CHARGING_CURRENT_LEVELS: Final = ("REDUCED", "MAXIMUM")
+CHARGING_CURRENT_AMPERES: Final = (5, 10, 13, 32)
+
 CHARGE_MODES: Final = (
     "MANUAL",
     "TIMER",
@@ -143,6 +151,7 @@ SERVICE_START_ACTIVE_VENTILATION: Final = "start_active_ventilation"
 SERVICE_STOP_ACTIVE_VENTILATION: Final = "stop_active_ventilation"
 SERVICE_SET_CHARGING_LIMIT: Final = "set_charging_limit"
 SERVICE_SET_CHARGE_MODE: Final = "set_charge_mode"
+SERVICE_SET_CHARGING_CURRENT: Final = "set_charging_current"
 SERVICE_UPDATE_CHARGING_PROFILE: Final = "update_charging_profile"
 
 ATTR_VIN: Final = "vin"
@@ -153,6 +162,8 @@ ATTR_START_MODE: Final = "start_mode"
 ATTR_SPIN: Final = "spin"
 ATTR_TARGET_SOC: Final = "target_soc"
 ATTR_CHARGE_MODE: Final = "charge_mode"
+ATTR_CHARGING_CURRENT: Final = "charging_current"
+ATTR_MAX_CURRENT_AMPERE: Final = "max_current_ampere"
 ATTR_PROFILE_ID: Final = "profile_id"
 ATTR_MAX_CHARGING_CURRENT: Final = "max_charging_current"
 ATTR_AUTO_UNLOCK_PLUG: Final = "auto_unlock_plug"

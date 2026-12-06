@@ -10,7 +10,7 @@ The integration uses only the documented, public endpoint with an **API key from
 MyŠkoda app** — no credentials, no internal endpoints, no external Python dependencies.
 
 > **Status: read paths verified against a real vehicle, remote commands not yet.**
-> Supports API contract **1.2.0** (stable since 1.0.0, see the
+> Supports API contract **1.3.0** (stable since 1.0.0, see the
 > [changelog](https://public.api.connect.skoda-auto.cz/docs/changelog)). The read paths
 > were verified against `1.0.0-beta.6` with a real API key: the full vehicle
 > request, the partial request `?include=info`, the behaviour for a VIN that is not
@@ -201,13 +201,15 @@ expiring · rate limit reached
 | `switch` | charging, air conditioning, auxiliary heating, active ventilation, "allow air conditioning without external power" |
 | `climate` | air conditioning (target temperature, on/off), auxiliary heating (target temperature, preset heating/ventilation) |
 | `number` | **charging limit** (50–100 %, written to the vehicle), target temperature, auxiliary heating duration |
-| `select` | **charge mode** (written to the vehicle), auxiliary heating start mode |
+| `select` | **charge mode** and **charging current** (both written to the vehicle), auxiliary heating start mode |
 | `button` | refresh + one start/stop button per function (disabled by default) |
 | `device_tracker` | parking position (GPS, address as an attribute) |
 | `image` | vehicle render from `renderUrl` |
 
-*Charging limit* and *charge mode* change the setting in the vehicle directly (each change
-costs one request). Target temperature, duration, start mode, and the "without external
+*Charging limit*, *charge mode*, and *charging current* change the setting in the vehicle
+directly (each change costs one request). For the charging current a vehicle accepts either a
+level (*Charging current*: reduced/maximum) or a limit in amperes (*Charging current limit*:
+5, 10, 13, 32) — only the select the vehicle lists under `setChargingCurrent` is created. Target temperature, duration, start mode, and the "without external
 power" switch write **nothing** to the vehicle — the API only accepts these values as part
 of a start command. They hold the values Home Assistant sends along with the **next start
 command**, and are restored across restarts.
@@ -223,7 +225,7 @@ the vehicle lists them for `startAuxiliaryHeating` — since 1.2.0 the API rejec
 `myskoda_publicapi.refresh` · `start_charging` · `stop_charging` · `start_air_conditioning` ·
 `stop_air_conditioning` · `start_auxiliary_heating` · `stop_auxiliary_heating` ·
 `start_active_ventilation` · `stop_active_ventilation` · `set_charging_limit` ·
-`set_charge_mode` · `update_charging_profile`
+`set_charge_mode` · `set_charging_current` · `update_charging_profile`
 
 Target either via the `device_id` field or `vin`. Without a target the action applies to
 all configured vehicles.
@@ -272,9 +274,9 @@ data:
 Not possible, because the Public API does not (yet) offer it:
 
 * **Locking/unlocking**, honking, flashing the lights — status only, no `lock` endpoint
-* **Writing further settings** — charging limit, charge mode, and charging profiles can be
-  changed; battery care, plug unlocking, and charge current outside the charging profiles,
-  as well as climate timers, cannot
+* **Writing further settings** — charging limit, charge mode, charging current, and
+  charging profiles can be changed; battery care and plug unlocking outside the charging
+  profiles, as well as climate timers, cannot
 * **Trips, maintenance, vehicle score, software version, outside temperature** — not part
   of the Public API
 * **Vehicle list for an API key** — hence the VIN step during setup

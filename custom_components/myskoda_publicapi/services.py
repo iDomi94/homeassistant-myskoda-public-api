@@ -15,8 +15,10 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     ATTR_AUTO_UNLOCK_PLUG,
     ATTR_CHARGE_MODE,
+    ATTR_CHARGING_CURRENT,
     ATTR_DURATION,
     ATTR_MAX_CHARGING_CURRENT,
+    ATTR_MAX_CURRENT_AMPERE,
     ATTR_MIN_SOC,
     ATTR_MIN_SOC_ENABLED,
     ATTR_PROFILE_ID,
@@ -28,6 +30,8 @@ from .const import (
     ATTR_WITHOUT_EXTERNAL_POWER,
     AUX_START_MODES,
     CHARGE_MODES,
+    CHARGING_CURRENT_AMPERES,
+    CHARGING_CURRENT_LEVELS,
     CHARGING_LIMIT_STEP,
     DOMAIN,
     MAX_AUX_HEATING_DURATION,
@@ -38,6 +42,7 @@ from .const import (
     MIN_TARGET_TEMPERATURE,
     SERVICE_REFRESH,
     SERVICE_SET_CHARGE_MODE,
+    SERVICE_SET_CHARGING_CURRENT,
     SERVICE_SET_CHARGING_LIMIT,
     SERVICE_START_ACTIVE_VENTILATION,
     SERVICE_START_AIR_CONDITIONING,
@@ -135,6 +140,24 @@ SET_CHARGE_MODE_SCHEMA = vol.Schema(
         ),
     },
     extra=vol.ALLOW_EXTRA,
+)
+
+SET_CHARGING_CURRENT_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **TARGET_SCHEMA,
+            vol.Exclusive(ATTR_CHARGING_CURRENT, "current"): vol.All(
+                cv.string,
+                vol.Lower,
+                vol.In([level.lower() for level in CHARGING_CURRENT_LEVELS]),
+            ),
+            vol.Exclusive(ATTR_MAX_CURRENT_AMPERE, "current"): vol.All(
+                vol.Coerce(int), vol.In(CHARGING_CURRENT_AMPERES)
+            ),
+        },
+        extra=vol.ALLOW_EXTRA,
+    ),
+    cv.has_at_least_one_key(ATTR_CHARGING_CURRENT, ATTR_MAX_CURRENT_AMPERE),
 )
 
 UPDATE_CHARGING_PROFILE_SCHEMA = vol.Schema(
@@ -287,6 +310,22 @@ async def _handle_set_charge_mode(call: ServiceCall) -> None:
         )
 
 
+async def _handle_set_charging_current(call: ServiceCall) -> None:
+    """Set the AC charging current as a level or in amperes."""
+    level = call.data.get(ATTR_CHARGING_CURRENT)
+    ampere = call.data.get(ATTR_MAX_CURRENT_AMPERE)
+    for coordinator, vin in _resolve_targets(call.hass, call):
+        await coordinator.async_send_command(
+            vin,
+            lambda c=coordinator, v=vin: c.api.async_set_charging_current(
+                v,
+                charging_current=level.upper() if level else None,
+                max_ampere=ampere,
+            ),
+            "Setting the charging current",
+        )
+
+
 def _profile_changes(data: dict) -> dict:
     """Translate the action fields into ``ChargingProfileSettings`` fields."""
     changes: dict = {}
@@ -408,4 +447,10 @@ def async_register_services(hass: HomeAssistant) -> None:
         SERVICE_UPDATE_CHARGING_PROFILE,
         _handle_update_charging_profile,
         UPDATE_CHARGING_PROFILE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_CHARGING_CURRENT,
+        _handle_set_charging_current,
+        SET_CHARGING_CURRENT_SCHEMA,
     )

@@ -554,6 +554,16 @@
           "heating": "Heating",
           "ventilation": "Ventilation"
         }
+      },
+      "charging_current": {
+        "name": "Charging current",
+        "state": {
+          "reduced": "Reduced",
+          "maximum": "Maximum"
+        }
+      },
+      "charging_current_ampere": {
+        "name": "Charging current limit"
       }
     },
     "button": {
@@ -818,6 +828,28 @@
         "min_soc": {
           "name": "Minimum charge level value",
           "description": "Charge immediately below this state of charge."
+        }
+      }
+    },
+    "set_charging_current": {
+      "name": "Set charging current",
+      "description": "Sets the AC charging current. Pass exactly one field: the vehicle accepts either a level or a limit in amperes (see the supported remote operations sensor).",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The vehicles to act on. Defaults to every configured vehicle."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Limit the action to this VIN."
+        },
+        "charging_current": {
+          "name": "Charging current",
+          "description": "Reduced or maximum."
+        },
+        "max_current_ampere": {
+          "name": "Charging current limit",
+          "description": "Limit in amperes: 5, 10, 13 or 32."
         }
       }
     }

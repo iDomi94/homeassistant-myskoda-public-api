@@ -11,7 +11,7 @@ Die Integration nutzt ausschließlich den dokumentierten, öffentlichen Endpunkt
 externen Python-Abhängigkeiten.
 
 > **Status: Lesepfade gegen ein echtes Fahrzeug verifiziert, Fernbefehle noch nicht.**
-> Unterstützt wird der API-Vertrag **1.2.0** (stabil seit 1.0.0, siehe
+> Unterstützt wird der API-Vertrag **1.3.0** (stabil seit 1.0.0, siehe
 > [Changelog](https://public.api.connect.skoda-auto.cz/docs/changelog)). Die Lesepfade
 > wurden noch gegen `1.0.0-beta.6` mit einem echten API-Key geprüft: der
 > vollständige Fahrzeug-Abruf, der Teilabruf `?include=info`, das Verhalten bei einer nicht
@@ -199,13 +199,15 @@ API-Schlüssel läuft bald ab · Anfragelimit erreicht
 | `switch` | Laden, Klimatisierung, Standheizung, Aktivlüftung, „Klimatisierung ohne externe Stromversorgung erlauben“ |
 | `climate` | Klimatisierung (Zieltemperatur, An/Aus), Standheizung (Zieltemperatur, Preset Heizen/Lüften) |
 | `number` | **Ladelimit** (50–100 %, wird ans Fahrzeug geschrieben), Zieltemperatur, Laufzeit Standheizung |
-| `select` | **Lademodus** (wird ans Fahrzeug geschrieben), Startmodus Standheizung |
+| `select` | **Lademodus** und **Ladestrom** (beide werden ans Fahrzeug geschrieben), Startmodus Standheizung |
 | `button` | Aktualisieren + je ein Start/Stopp-Knopf pro Funktion (standardmäßig deaktiviert) |
 | `device_tracker` | Parkposition (GPS, Adresse als Attribut) |
 | `image` | Fahrzeug-Render aus `renderUrl` |
 
-*Ladelimit* und *Lademodus* ändern die Einstellung direkt im Fahrzeug (jede Änderung kostet
-eine Anfrage). Zieltemperatur, Laufzeit, Startmodus und der Schalter „ohne externe
+*Ladelimit*, *Lademodus* und *Ladestrom* ändern die Einstellung direkt im Fahrzeug (jede
+Änderung kostet eine Anfrage). Beim Ladestrom akzeptiert ein Fahrzeug entweder eine Stufe
+(*Ladestrom*: reduziert/maximal) oder eine Grenze in Ampere (*Ladestrombegrenzung*: 5, 10, 13,
+32) — angelegt wird nur die Auswahl, die das Fahrzeug unter `setChargingCurrent` meldet. Zieltemperatur, Laufzeit, Startmodus und der Schalter „ohne externe
 Stromversorgung“ schreiben dagegen **nichts** ans Fahrzeug — die API nimmt diese Werte nur
 mit einem Startbefehl an. Sie halten die Werte, die Home Assistant beim **nächsten
 Startbefehl** mitschickt, und werden über Neustarts hinweg wiederhergestellt.
@@ -221,7 +223,7 @@ das Fahrzeug sie für `startAuxiliaryHeating` meldet — die API lehnt sie sonst
 `myskoda_publicapi.refresh` · `start_charging` · `stop_charging` · `start_air_conditioning` ·
 `stop_air_conditioning` · `start_auxiliary_heating` · `stop_auxiliary_heating` ·
 `start_active_ventilation` · `stop_active_ventilation` · `set_charging_limit` ·
-`set_charge_mode` · `update_charging_profile`
+`set_charge_mode` · `set_charging_current` · `update_charging_profile`
 
 Ziel wahlweise über das Feld `device_id` oder `vin`. Ohne Ziel gilt die Aktion für alle
 konfigurierten Fahrzeuge.
@@ -270,9 +272,9 @@ data:
 Nicht möglich, weil die Public API es (noch) nicht anbietet:
 
 * **Ver-/Entriegeln**, Hupen, Lichthupe — nur Statusabfrage, kein `lock`-Endpunkt
-* **Weitere Einstellungen schreiben** — Ladelimit, Lademodus und Ladeprofile sind
-  änderbar; Batterieschonung, Steckerentriegelung und Ladestrom außerhalb der Ladeprofile
-  sowie Timer der Klimatisierung nicht
+* **Weitere Einstellungen schreiben** — Ladelimit, Lademodus, Ladestrom und Ladeprofile
+  sind änderbar; Batterieschonung, Steckerentriegelung außerhalb der Ladeprofile sowie Timer
+  der Klimatisierung nicht
 * **Fahrten, Wartung, Fahrzeug-Score, Software-Version, Außentemperatur** — nicht Teil der
   Public API
 * **Fahrzeugliste zum API-Key** — deshalb der FIN-Schritt bei der Einrichtung
