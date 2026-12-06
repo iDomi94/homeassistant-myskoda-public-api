@@ -77,7 +77,7 @@ are not covered show up right in the dialog.
 
 | Option | Default | Meaning |
 |---|---|---|
-| Polling interval | 30 min | 5–1440 minutes. The dialog shows how many requests/hour the current setting consumes. Also changeable as an entity from automations — see below. |
+| Polling interval | 30 min | 1–1440 minutes, fractions allowed (e.g. `1.5`). The dialog shows the limit the API key reports, how many requests/hour the current setting consumes, and the shortest recommended interval. Also changeable as an entity from automations — see below. |
 | S-PIN | empty | Only needed for the **auxiliary heating** — the API requires it in the start call. Everything else works without an S-PIN. |
 | Refresh after command | on | Polls once ~30 s after a remote command so the new state arrives promptly. Skipped when fewer than 3 requests are left in the quota. |
 
@@ -129,8 +129,10 @@ short interval then applies from the first minute.
 
 ## Rate limit — please read
 
-Škoda allows **20 requests per hour per API key**, shared across *all* vehicles and *all*
-remote commands. The integration is built for that:
+The documentation says **20 requests per hour per API key**, shared across *all* vehicles
+and *all* remote commands. In practice keys now also report **50 per hour** in the
+`RateLimit-Limit` header — undocumented. What counts is what the *API request limit* sensor and the
+options dialog show. The integration is built for that:
 
 * **one** coordinator per config entry, which polls all vehicles one after another
 * evaluation of the `RateLimit-*` headers after every response
@@ -140,6 +142,19 @@ remote commands. The integration is built for that:
 Rule of thumb: `60 / interval × number of vehicles` requests per hour for polling — the
 rest stays available for remote commands. With two vehicles and 30 minutes that is 4 out
 of 20.
+
+**Using a higher limit to the full.** A remote command costs two requests including the
+follow-up poll. To keep 10 requests per hour (≈ 5 commands) free, use
+`interval = 60 × vehicles / (limit − 10)`:
+
+| Limit | 1 vehicle | 2 vehicles | 3 vehicles |
+|---|---|---|---|
+| 20/h | 6 min | 12 min | 18 min |
+| 50/h | **1.5 min** (40 requests) | 3 min | 4.5 min |
+
+1.2 min with one vehicle would be exactly 50/h — nothing left for commands, and the first
+command gets a `429`. On a `429` the integration pauses polling until the quota resets
+anyway. Fractions work in the options dialog and via `number.set_value` (step 0.1 min).
 
 Error responses with `401`/`403` do not consume quota, all others — including `5xx` — do.
 

@@ -78,7 +78,7 @@ Fahrzeuge fallen also direkt im Dialog auf.
 
 | Option | Standard | Bedeutung |
 |---|---|---|
-| Abfrageintervall | 30 min | 5–1440 Minuten. Der Dialog zeigt an, wie viele Anfragen/Stunde die aktuelle Einstellung verbraucht. Auch als Entität aus Automationen änderbar — siehe unten. |
+| Abfrageintervall | 30 min | 1–1440 Minuten, auch mit Komma (z. B. `1.5`). Der Dialog zeigt das vom API-Key gemeldete Limit, wie viele Anfragen/Stunde die aktuelle Einstellung verbraucht und das kürzeste empfohlene Intervall. Auch als Entität aus Automationen änderbar — siehe unten. |
 | S-PIN | leer | Nur für die **Standheizung** nötig — die API verlangt sie im Start-Aufruf. Ohne S-PIN funktioniert alles andere. |
 | Nach Befehl aktualisieren | an | Fragt ~30 s nach einem Fernbefehl einmal nach, damit der neue Zustand zeitnah ankommt. Wird übersprungen, wenn weniger als 3 Anfragen im Kontingent übrig sind. |
 
@@ -131,8 +131,10 @@ kurze Intervall ab der ersten Minute.
 
 ## Rate-Limit — bitte lesen
 
-Škoda erlaubt **20 Anfragen pro Stunde pro API-Key**, geteilt über *alle* Fahrzeuge und
-*alle* Fernbefehle. Die Integration ist darauf ausgelegt:
+Dokumentiert sind **20 Anfragen pro Stunde pro API-Key**, geteilt über *alle* Fahrzeuge und
+*alle* Fernbefehle. Tatsächlich melden Keys inzwischen auch **50 pro Stunde** im Header
+`RateLimit-Limit` — undokumentiert. Maßgeblich ist, was der Sensor *API-Anfragelimit* bzw. der
+Optionsdialog anzeigt. Die Integration ist darauf ausgelegt:
 
 * **ein** Koordinator pro Konfigurationseintrag, der alle Fahrzeuge nacheinander abfragt
 * Auswertung der `RateLimit-*`-Header nach jeder Antwort
@@ -141,6 +143,20 @@ kurze Intervall ab der ersten Minute.
 
 Faustregel: `60 / Intervall × Anzahl Fahrzeuge` Anfragen pro Stunde fürs Polling — der Rest
 bleibt für Fernbefehle. Bei zwei Fahrzeugen und 30 Minuten sind das 4 von 20.
+
+**Ein höheres Limit ausreizen.** Ein Fernbefehl kostet mit der anschließenden Nachabfrage
+zwei Anfragen. Wer 10 Anfragen pro Stunde (≈ 5 Befehle) freihalten will, rechnet
+`Intervall = 60 × Fahrzeuge / (Limit − 10)`:
+
+| Limit | 1 Fahrzeug | 2 Fahrzeuge | 3 Fahrzeuge |
+|---|---|---|---|
+| 20/h | 6 min | 12 min | 18 min |
+| 50/h | **1,5 min** (40 Anfragen) | 3 min | 4,5 min |
+
+1,2 min bei einem Fahrzeug wären genau 50/h — dann bleibt nichts für Befehle, und der erste
+Befehl bringt ein `429`. Bei einem `429` pausiert die Integration das Polling ohnehin, bis
+das Kontingent zurückgesetzt ist. Kommazahlen gehen im Optionsdialog und per
+`number.set_value` (Schritt 0,1 min).
 
 Fehlerantworten mit `401`/`403` verbrauchen kein Kontingent, alle anderen — auch `5xx` — schon.
 

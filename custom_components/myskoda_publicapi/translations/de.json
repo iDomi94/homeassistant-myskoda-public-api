@@ -45,7 +45,7 @@
     "step": {
       "init": {
         "title": "Optionen",
-        "description": "Die MyŠkoda-API erlaubt 20 Anfragen pro Stunde und API-Schlüssel – geteilt über alle Fahrzeuge und alle Fernbefehle. Bei {vehicles} Fahrzeug(en) verbraucht das aktuelle Intervall allein fürs Abfragen etwa {requests_per_hour} Anfragen pro Stunde.",
+        "description": "Der MyŠkoda-API-Schlüssel erlaubt {limit} Anfragen pro Stunde (zuletzt von der API gemeldet; dokumentiert sind 20) – geteilt über alle Fahrzeuge und alle Fernbefehle. Bei {vehicles} Fahrzeug(en) verbraucht das aktuelle Intervall allein fürs Abfragen etwa {requests_per_hour} Anfragen pro Stunde. Kürzestes Intervall, das 10 Anfragen pro Stunde für Befehle frei lässt: {recommended} min. Kommazahlen wie 1,5 sind erlaubt.",
         "data": {
           "poll_interval_in_minutes": "Abfrageintervall",
           "spin": "S-PIN (für Standheizung erforderlich)",

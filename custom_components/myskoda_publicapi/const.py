@@ -86,12 +86,21 @@ CONF_POLL_INTERVAL: Final = "poll_interval_in_minutes"
 CONF_REFRESH_AFTER_COMMAND: Final = "refresh_after_command"
 CONF_READONLY: Final = "readonly"
 
-#: The documented quota is 20 requests per hour *per API key* and is shared by
-#: every vehicle and every command. 30 minutes leaves plenty of head room for
-#: remote commands, which consume the same quota.
+#: The quota is per API key and shared by every vehicle and every command. The
+#: documentation says 20 requests per hour; keys have since been observed with
+#: 50 (``RateLimit-Limit``). 30 minutes is safe under either.
 DEFAULT_POLL_INTERVAL: Final = 30
-MIN_POLL_INTERVAL: Final = 5
+#: Fractions are allowed, so a higher quota can be used fully: at 50 requests
+#: per hour, 1.5 minutes polls one vehicle 40 times and leaves 10 for commands.
+MIN_POLL_INTERVAL: Final = 1
 MAX_POLL_INTERVAL: Final = 1440
+POLL_INTERVAL_STEP: Final = 0.1
+
+#: The documented quota, used until a response reports the real one.
+DOCUMENTED_RATE_LIMIT: Final = 20
+#: Requests per hour kept free of polling when recommending an interval: a
+#: command costs one, its follow-up refresh another.
+RATE_LIMIT_RESERVE: Final = 10
 
 DEFAULT_REFRESH_AFTER_COMMAND: Final = True
 #: Vehicles answer a command asynchronously; give them a moment before polling.

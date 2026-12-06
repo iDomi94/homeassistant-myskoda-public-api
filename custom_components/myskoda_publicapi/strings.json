@@ -45,7 +45,7 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "The MyŠkoda API allows 20 requests per hour per API key, shared by every vehicle and every remote command. With {vehicles} vehicle(s) the current interval uses about {requests_per_hour} requests per hour for polling alone.",
+        "description": "The MyŠkoda API key allows {limit} requests per hour (as last reported by the API; the documentation says 20), shared by every vehicle and every remote command. With {vehicles} vehicle(s) the current interval uses about {requests_per_hour} requests per hour for polling alone. Shortest interval that keeps 10 requests per hour free for commands: {recommended} min. Fractions such as 1.5 are allowed.",
         "data": {
           "poll_interval_in_minutes": "Polling interval",
           "spin": "S-PIN (required for auxiliary heating)",

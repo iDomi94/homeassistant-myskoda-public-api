@@ -41,6 +41,7 @@ from .const import (
     OP_SET_CHARGING_LIMIT,
     OP_START_AUXILIARY_HEATING,
     PARAM_TARGET_TEMPERATURE,
+    POLL_INTERVAL_STEP,
     TARGET_TEMPERATURE_STEP,
 )
 from .coordinator import CommandSettings, MySkodaPublicApiConfigEntry, VehicleState
@@ -50,6 +51,7 @@ from .entity import (
     MySkodaVehicleEntity,
     entity_exists,
 )
+from .utils import normalize_interval
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -153,7 +155,7 @@ POLL_INTERVAL_DESCRIPTION = NumberEntityDescription(
     entity_category=EntityCategory.CONFIG,
     native_min_value=MIN_POLL_INTERVAL,
     native_max_value=MAX_POLL_INTERVAL,
-    native_step=1,
+    native_step=POLL_INTERVAL_STEP,
     native_unit_of_measurement=UnitOfTime.MINUTES,
     mode=NumberMode.BOX,
     icon="mdi:timer-sync-outline",
@@ -263,7 +265,7 @@ class MySkodaPollIntervalNumber(MySkodaHubEntity, NumberEntity):
 
     @property
     def native_value(self) -> float:
-        """The interval currently in use, in minutes."""
+        """The interval currently in use, in minutes; may be a fraction."""
         return self.coordinator.poll_interval
 
     async def async_set_native_value(self, value: float) -> None:
@@ -271,5 +273,5 @@ class MySkodaPollIntervalNumber(MySkodaHubEntity, NumberEntity):
         entry = self.coordinator.config_entry
         self.hass.config_entries.async_update_entry(
             entry,
-            options={**entry.options, CONF_POLL_INTERVAL: int(value)},
+            options={**entry.options, CONF_POLL_INTERVAL: normalize_interval(value)},
         )
