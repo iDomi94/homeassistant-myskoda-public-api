@@ -45,10 +45,13 @@ from .const import (
     CONF_VINS,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_REFRESH_AFTER_COMMAND,
+    DOCUMENTED_RATE_LIMIT,
     DOMAIN,
     MAX_POLL_INTERVAL,
     MIN_POLL_INTERVAL,
+    POLL_INTERVAL_STEP,
 )
+from .utils import normalize_interval, recommended_interval, requests_per_hour
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -277,7 +280,9 @@ class MySkodaPublicApiOptionsFlow(OptionsFlow):
             else:
                 return self.async_create_entry(
                     data={
-                        CONF_POLL_INTERVAL: int(user_input[CONF_POLL_INTERVAL]),
+                        CONF_POLL_INTERVAL: normalize_interval(
+                            user_input[CONF_POLL_INTERVAL]
+                        ),
                         CONF_SPIN: spin,
                         CONF_REFRESH_AFTER_COMMAND: user_input[
                             CONF_REFRESH_AFTER_COMMAND
@@ -287,6 +292,11 @@ class MySkodaPublicApiOptionsFlow(OptionsFlow):
 
         options = self.config_entry.options
         vehicle_count = max(len(self.config_entry.data.get(CONF_VINS, [])), 1)
+        # The limit the API last reported, if the entry is loaded.
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        limit = (
+            coordinator.rate_limit if coordinator is not None else DOCUMENTED_RATE_LIMIT
+        )
         schema = vol.Schema(
             {
                 vol.Required(
@@ -296,7 +306,7 @@ class MySkodaPublicApiOptionsFlow(OptionsFlow):
                     NumberSelectorConfig(
                         min=MIN_POLL_INTERVAL,
                         max=MAX_POLL_INTERVAL,
-                        step=1,
+                        step=POLL_INTERVAL_STEP,
                         mode=NumberSelectorMode.BOX,
                         unit_of_measurement="min",
                     )
@@ -319,13 +329,23 @@ class MySkodaPublicApiOptionsFlow(OptionsFlow):
             errors=errors,
             description_placeholders={
                 "vehicles": str(vehicle_count),
-                "requests_per_hour": str(
-                    round(
-                        60
-                        / max(options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL), 1)
-                        * vehicle_count,
-                        1,
+                "limit": str(limit),
+                "requests_per_hour": _format_number(
+                    requests_per_hour(
+                        normalize_interval(
+                            options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+                        ),
+                        vehicle_count,
                     )
+                ),
+                "recommended": _format_number(
+                    recommended_interval(limit, vehicle_count)
                 ),
             },
         )
+
+
+def _format_number(value: float) -> str:
+    """Show at most one decimal, without a trailing ``.0``."""
+    rounded = round(float(value), 1)
+    return str(int(rounded)) if rounded.is_integer() else str(rounded)

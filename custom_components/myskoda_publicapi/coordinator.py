@@ -40,11 +40,13 @@ from .const import (
     DEFAULT_POLL_INTERVAL,
     DEFAULT_REFRESH_AFTER_COMMAND,
     DEFAULT_TARGET_TEMPERATURE,
+    DOCUMENTED_RATE_LIMIT,
     DOMAIN,
     MANUAL_REFRESH_COOLDOWN,
     REFRESH_AFTER_COMMAND_DELAY,
     REFRESH_AFTER_COMMAND_MIN_QUOTA,
 )
+from .utils import normalize_interval
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,8 +87,9 @@ class VehicleState:
 class MySkodaCoordinator(DataUpdateCoordinator[dict[str, VehicleState]]):
     """Polls every configured vehicle while respecting the shared quota.
 
-    The documented limit is 20 requests per hour *per API key*, shared by all
-    vehicles and all remote commands. One coordinator for the whole config entry
+    The quota is per API key (documented: 20 requests per hour; the
+    ``RateLimit-Limit`` header has the real value), shared by all vehicles and
+    all remote commands. One coordinator for the whole config entry
     therefore polls the vehicles sequentially and applies a single backoff.
     """
 
@@ -110,10 +113,12 @@ class MySkodaCoordinator(DataUpdateCoordinator[dict[str, VehicleState]]):
             name=DOMAIN,
             config_entry=entry,
             update_interval=timedelta(
-                minutes=entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+                minutes=normalize_interval(
+                    entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+                )
             ),
             # Manual refreshes -- the refresh button, the refresh action and the
-            # poll after a command -- share the 20 requests per hour with the
+            # poll after a command -- share the hourly quota with the
             # scheduled polling, so they are spaced further apart than Home
             # Assistant's ten second default.
             request_refresh_debouncer=Debouncer(
@@ -127,9 +132,16 @@ class MySkodaCoordinator(DataUpdateCoordinator[dict[str, VehicleState]]):
     # --- Configuration -------------------------------------------------------
 
     @property
-    def poll_interval(self) -> int:
-        """Configured polling interval in minutes."""
-        return self.config_entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+    def poll_interval(self) -> float | int:
+        """Configured polling interval in minutes; may be a fraction."""
+        return normalize_interval(
+            self.config_entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+        )
+
+    @property
+    def rate_limit(self) -> int:
+        """Requests per hour the API key allows, as last reported."""
+        return self.api.rate_limit.limit or DOCUMENTED_RATE_LIMIT
 
     @property
     def spin(self) -> str | None:
@@ -194,7 +206,7 @@ class MySkodaCoordinator(DataUpdateCoordinator[dict[str, VehicleState]]):
             "allows %s requests per hour per API key -- consider a longer polling "
             "interval",
             delay,
-            self.api.rate_limit.limit or 20,
+            self.rate_limit,
         )
 
     async def async_apply_options(self) -> None:
@@ -240,7 +252,7 @@ class MySkodaCoordinator(DataUpdateCoordinator[dict[str, VehicleState]]):
             self._apply_backoff(err)
             raise HomeAssistantError(
                 f"{description} was rejected: {err}. The MyŠkoda API allows "
-                f"{self.api.rate_limit.limit or 20} requests per hour per API key."
+                f"{self.rate_limit} requests per hour per API key."
             ) from err
         except MySkodaOperationNotPossibleError as err:
             raise HomeAssistantError(

@@ -45,7 +45,7 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "The MyŠkoda API allows 20 requests per hour per API key, shared by every vehicle and every remote command. With {vehicles} vehicle(s) the current interval uses about {requests_per_hour} requests per hour for polling alone.",
+        "description": "The MyŠkoda API key allows {limit} requests per hour (as last reported by the API; the documentation says 20), shared by every vehicle and every remote command. With {vehicles} vehicle(s) the current interval uses about {requests_per_hour} requests per hour for polling alone. Shortest interval that keeps 10 requests per hour free for commands: {recommended} min. Fractions such as 1.5 are allowed.",
         "data": {
           "poll_interval_in_minutes": "Polling interval",
           "spin": "S-PIN (required for auxiliary heating)",
@@ -554,6 +554,16 @@
           "heating": "Heating",
           "ventilation": "Ventilation"
         }
+      },
+      "charging_current": {
+        "name": "Charging current",
+        "state": {
+          "reduced": "Reduced",
+          "maximum": "Maximum"
+        }
+      },
+      "charging_current_ampere": {
+        "name": "Charging current limit"
       }
     },
     "button": {
@@ -818,6 +828,28 @@
         "min_soc": {
           "name": "Minimum charge level value",
           "description": "Charge immediately below this state of charge."
+        }
+      }
+    },
+    "set_charging_current": {
+      "name": "Set charging current",
+      "description": "Sets the AC charging current. Pass exactly one field: the vehicle accepts either a level or a limit in amperes (see the supported remote operations sensor).",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The vehicles to act on. Defaults to every configured vehicle."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Limit the action to this VIN."
+        },
+        "charging_current": {
+          "name": "Charging current",
+          "description": "Reduced or maximum."
+        },
+        "max_current_ampere": {
+          "name": "Charging current limit",
+          "description": "Limit in amperes: 5, 10, 13 or 32."
         }
       }
     }

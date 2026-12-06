@@ -91,7 +91,13 @@ async def async_start_auxiliary_heating(
     """
     settings = coordinator.settings(vin)
     pin = spin or coordinator.spin
-    if not pin:
+    # requiresSpin (API 1.3.0) is true for this operation today; should Škoda
+    # ever drop the requirement, the start is no longer blocked locally.
+    data = coordinator.vehicles[vin].data
+    needs_pin = (
+        data is None or data.requires_spin(OP_START_AUXILIARY_HEATING) is not False
+    )
+    if not pin and needs_pin:
         raise HomeAssistantError(
             "Auxiliary heating requires the S-PIN. Add it in the integration options "
             "(Settings > Devices & services > MySkoda PublicAPI > Configure), or pass it to "

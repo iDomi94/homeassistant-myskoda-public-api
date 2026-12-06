@@ -268,6 +268,7 @@ async def test_all_services_registered(hass: HomeAssistant, api) -> None:
         "set_charging_limit",
         "set_charge_mode",
         "update_charging_profile",
+        "set_charging_current",
     ):
         assert hass.services.has_service(DOMAIN, service), service
 

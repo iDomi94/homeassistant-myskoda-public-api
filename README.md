@@ -11,7 +11,7 @@ Die Integration nutzt ausschließlich den dokumentierten, öffentlichen Endpunkt
 externen Python-Abhängigkeiten.
 
 > **Status: Lesepfade gegen ein echtes Fahrzeug verifiziert, Fernbefehle noch nicht.**
-> Unterstützt wird der API-Vertrag **1.2.0** (stabil seit 1.0.0, siehe
+> Unterstützt wird der API-Vertrag **1.3.0** (stabil seit 1.0.0, siehe
 > [Changelog](https://public.api.connect.skoda-auto.cz/docs/changelog)). Die Lesepfade
 > wurden noch gegen `1.0.0-beta.6` mit einem echten API-Key geprüft: der
 > vollständige Fahrzeug-Abruf, der Teilabruf `?include=info`, das Verhalten bei einer nicht
@@ -78,7 +78,7 @@ Fahrzeuge fallen also direkt im Dialog auf.
 
 | Option | Standard | Bedeutung |
 |---|---|---|
-| Abfrageintervall | 30 min | 5–1440 Minuten. Der Dialog zeigt an, wie viele Anfragen/Stunde die aktuelle Einstellung verbraucht. Auch als Entität aus Automationen änderbar — siehe unten. |
+| Abfrageintervall | 30 min | 1–1440 Minuten, auch mit Komma (z. B. `1.5`). Der Dialog zeigt das vom API-Key gemeldete Limit, wie viele Anfragen/Stunde die aktuelle Einstellung verbraucht und das kürzeste empfohlene Intervall. Auch als Entität aus Automationen änderbar — siehe unten. |
 | S-PIN | leer | Nur für die **Standheizung** nötig — die API verlangt sie im Start-Aufruf. Ohne S-PIN funktioniert alles andere. |
 | Nach Befehl aktualisieren | an | Fragt ~30 s nach einem Fernbefehl einmal nach, damit der neue Zustand zeitnah ankommt. Wird übersprungen, wenn weniger als 3 Anfragen im Kontingent übrig sind. |
 
@@ -131,8 +131,10 @@ kurze Intervall ab der ersten Minute.
 
 ## Rate-Limit — bitte lesen
 
-Škoda erlaubt **20 Anfragen pro Stunde pro API-Key**, geteilt über *alle* Fahrzeuge und
-*alle* Fernbefehle. Die Integration ist darauf ausgelegt:
+Dokumentiert sind **20 Anfragen pro Stunde pro API-Key**, geteilt über *alle* Fahrzeuge und
+*alle* Fernbefehle. Tatsächlich melden Keys inzwischen auch **50 pro Stunde** im Header
+`RateLimit-Limit` — undokumentiert. Maßgeblich ist, was der Sensor *API-Anfragelimit* bzw. der
+Optionsdialog anzeigt. Die Integration ist darauf ausgelegt:
 
 * **ein** Koordinator pro Konfigurationseintrag, der alle Fahrzeuge nacheinander abfragt
 * Auswertung der `RateLimit-*`-Header nach jeder Antwort
@@ -141,6 +143,20 @@ kurze Intervall ab der ersten Minute.
 
 Faustregel: `60 / Intervall × Anzahl Fahrzeuge` Anfragen pro Stunde fürs Polling — der Rest
 bleibt für Fernbefehle. Bei zwei Fahrzeugen und 30 Minuten sind das 4 von 20.
+
+**Ein höheres Limit ausreizen.** Ein Fernbefehl kostet mit der anschließenden Nachabfrage
+zwei Anfragen. Wer 10 Anfragen pro Stunde (≈ 5 Befehle) freihalten will, rechnet
+`Intervall = 60 × Fahrzeuge / (Limit − 10)`:
+
+| Limit | 1 Fahrzeug | 2 Fahrzeuge | 3 Fahrzeuge |
+|---|---|---|---|
+| 20/h | 6 min | 12 min | 18 min |
+| 50/h | **1,5 min** (40 Anfragen) | 3 min | 4,5 min |
+
+1,2 min bei einem Fahrzeug wären genau 50/h — dann bleibt nichts für Befehle, und der erste
+Befehl bringt ein `429`. Bei einem `429` pausiert die Integration das Polling ohnehin, bis
+das Kontingent zurückgesetzt ist. Kommazahlen gehen im Optionsdialog und per
+`number.set_value` (Schritt 0,1 min).
 
 Fehlerantworten mit `401`/`403` verbrauchen kein Kontingent, alle anderen — auch `5xx` — schon.
 
@@ -199,13 +215,15 @@ API-Schlüssel läuft bald ab · Anfragelimit erreicht
 | `switch` | Laden, Klimatisierung, Standheizung, Aktivlüftung, „Klimatisierung ohne externe Stromversorgung erlauben“ |
 | `climate` | Klimatisierung (Zieltemperatur, An/Aus), Standheizung (Zieltemperatur, Preset Heizen/Lüften) |
 | `number` | **Ladelimit** (50–100 %, wird ans Fahrzeug geschrieben), Zieltemperatur, Laufzeit Standheizung |
-| `select` | **Lademodus** (wird ans Fahrzeug geschrieben), Startmodus Standheizung |
+| `select` | **Lademodus** und **Ladestrom** (beide werden ans Fahrzeug geschrieben), Startmodus Standheizung |
 | `button` | Aktualisieren + je ein Start/Stopp-Knopf pro Funktion (standardmäßig deaktiviert) |
 | `device_tracker` | Parkposition (GPS, Adresse als Attribut) |
 | `image` | Fahrzeug-Render aus `renderUrl` |
 
-*Ladelimit* und *Lademodus* ändern die Einstellung direkt im Fahrzeug (jede Änderung kostet
-eine Anfrage). Zieltemperatur, Laufzeit, Startmodus und der Schalter „ohne externe
+*Ladelimit*, *Lademodus* und *Ladestrom* ändern die Einstellung direkt im Fahrzeug (jede
+Änderung kostet eine Anfrage). Beim Ladestrom akzeptiert ein Fahrzeug entweder eine Stufe
+(*Ladestrom*: reduziert/maximal) oder eine Grenze in Ampere (*Ladestrombegrenzung*: 5, 10, 13,
+32) — angelegt wird nur die Auswahl, die das Fahrzeug unter `setChargingCurrent` meldet. Zieltemperatur, Laufzeit, Startmodus und der Schalter „ohne externe
 Stromversorgung“ schreiben dagegen **nichts** ans Fahrzeug — die API nimmt diese Werte nur
 mit einem Startbefehl an. Sie halten die Werte, die Home Assistant beim **nächsten
 Startbefehl** mitschickt, und werden über Neustarts hinweg wiederhergestellt.
@@ -221,7 +239,7 @@ das Fahrzeug sie für `startAuxiliaryHeating` meldet — die API lehnt sie sonst
 `myskoda_publicapi.refresh` · `start_charging` · `stop_charging` · `start_air_conditioning` ·
 `stop_air_conditioning` · `start_auxiliary_heating` · `stop_auxiliary_heating` ·
 `start_active_ventilation` · `stop_active_ventilation` · `set_charging_limit` ·
-`set_charge_mode` · `update_charging_profile`
+`set_charge_mode` · `set_charging_current` · `update_charging_profile`
 
 Ziel wahlweise über das Feld `device_id` oder `vin`. Ohne Ziel gilt die Aktion für alle
 konfigurierten Fahrzeuge.
@@ -270,9 +288,9 @@ data:
 Nicht möglich, weil die Public API es (noch) nicht anbietet:
 
 * **Ver-/Entriegeln**, Hupen, Lichthupe — nur Statusabfrage, kein `lock`-Endpunkt
-* **Weitere Einstellungen schreiben** — Ladelimit, Lademodus und Ladeprofile sind
-  änderbar; Batterieschonung, Steckerentriegelung und Ladestrom außerhalb der Ladeprofile
-  sowie Timer der Klimatisierung nicht
+* **Weitere Einstellungen schreiben** — Ladelimit, Lademodus, Ladestrom und Ladeprofile
+  sind änderbar; Batterieschonung, Steckerentriegelung außerhalb der Ladeprofile sowie Timer
+  der Klimatisierung nicht
 * **Fahrten, Wartung, Fahrzeug-Score, Software-Version, Außentemperatur** — nicht Teil der
   Public API
 * **Fahrzeugliste zum API-Key** — deshalb der FIN-Schritt bei der Einrichtung

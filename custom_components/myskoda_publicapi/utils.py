@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .const import UNKNOWN_VALUES
+from .const import (
+    MAX_POLL_INTERVAL,
+    MIN_POLL_INTERVAL,
+    RATE_LIMIT_RESERVE,
+    UNKNOWN_VALUES,
+)
 
 
 def nested_get(data: Any, path: str) -> Any:
@@ -91,3 +97,32 @@ def is_one_of(value: Any, allowed: frozenset[str]) -> bool | None:
     if cleaned is None:
         return None
     return cleaned in allowed
+
+
+def normalize_interval(value: Any) -> float | int:
+    """Round a polling interval to 0.1 minutes and clamp it to the allowed range.
+
+    Whole numbers stay ``int`` so existing options and entity states keep their
+    familiar form (``30`` rather than ``30.0``).
+    """
+    interval = round(float(value), 1)
+    interval = min(max(interval, MIN_POLL_INTERVAL), MAX_POLL_INTERVAL)
+    return int(interval) if interval.is_integer() else interval
+
+
+def requests_per_hour(interval: float, vehicles: int) -> float:
+    """Return the requests per hour that polling alone spends."""
+    return 60 / max(float(interval), MIN_POLL_INTERVAL) * max(vehicles, 1)
+
+
+def recommended_interval(limit: int, vehicles: int) -> float | int:
+    """Shortest interval that leaves ``RATE_LIMIT_RESERVE`` requests per hour.
+
+    ``60 * vehicles / (limit - reserve)``, rounded up to 0.1 minutes. With a
+    quota too small for the reserve, half of it is kept free instead.
+    """
+    budget = limit - RATE_LIMIT_RESERVE
+    if budget <= 0:
+        budget = max(limit / 2, 1)
+    minutes = 60 * max(vehicles, 1) / budget
+    return normalize_interval(math.ceil(round(minutes * 10, 6)) / 10)

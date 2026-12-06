@@ -41,6 +41,7 @@ VEHICLE_PARTS: Final = (
 # vehicle lists the ones it supports in ``operations`` (API 1.2.0).
 OP_START_CHARGING: Final = "startCharging"
 OP_STOP_CHARGING: Final = "stopCharging"
+OP_SET_CHARGING_CURRENT: Final = "setChargingCurrent"
 OP_SET_CHARGING_LIMIT: Final = "setChargingLimit"
 OP_SET_CHARGE_MODE: Final = "setChargeMode"
 OP_UPDATE_CHARGING_PROFILE: Final = "updateChargingProfile"
@@ -54,6 +55,10 @@ OP_STOP_ACTIVE_VENTILATION: Final = "stopActiveVentilation"
 # Vehicle-dependent request body fields of ``startAuxiliaryHeating``.
 PARAM_TARGET_TEMPERATURE: Final = "targetTemperature"
 PARAM_START_MODE: Final = "startMode"
+# Vehicle-dependent request body fields of ``setChargingCurrent``; a vehicle
+# lists exactly one of them (API 1.3.0).
+PARAM_CHARGING_CURRENT: Final = "chargingCurrent"
+PARAM_MAX_CHARGING_CURRENT_AMPERE: Final = "maxChargingCurrentAmpere"
 
 # Problem types (RFC 9457) documented by the API.
 PROBLEM_API_KEY_EXPIRED: Final = f"{API_BASE_URL}/problems/api-key-expired"
@@ -81,12 +86,21 @@ CONF_POLL_INTERVAL: Final = "poll_interval_in_minutes"
 CONF_REFRESH_AFTER_COMMAND: Final = "refresh_after_command"
 CONF_READONLY: Final = "readonly"
 
-#: The documented quota is 20 requests per hour *per API key* and is shared by
-#: every vehicle and every command. 30 minutes leaves plenty of head room for
-#: remote commands, which consume the same quota.
+#: The quota is per API key and shared by every vehicle and every command. The
+#: documentation says 20 requests per hour; keys have since been observed with
+#: 50 (``RateLimit-Limit``). 30 minutes is safe under either.
 DEFAULT_POLL_INTERVAL: Final = 30
-MIN_POLL_INTERVAL: Final = 5
+#: Fractions are allowed, so a higher quota can be used fully: at 50 requests
+#: per hour, 1.5 minutes polls one vehicle 40 times and leaves 10 for commands.
+MIN_POLL_INTERVAL: Final = 1
 MAX_POLL_INTERVAL: Final = 1440
+POLL_INTERVAL_STEP: Final = 0.1
+
+#: The documented quota, used until a response reports the real one.
+DOCUMENTED_RATE_LIMIT: Final = 20
+#: Requests per hour kept free of polling when recommending an interval: a
+#: command costs one, its follow-up refresh another.
+RATE_LIMIT_RESERVE: Final = 10
 
 DEFAULT_REFRESH_AFTER_COMMAND: Final = True
 #: Vehicles answer a command asynchronously; give them a moment before polling.
@@ -120,6 +134,9 @@ MIN_CHARGING_LIMIT: Final = 50
 MAX_CHARGING_LIMIT: Final = 100
 CHARGING_LIMIT_STEP: Final = 10
 
+CHARGING_CURRENT_LEVELS: Final = ("REDUCED", "MAXIMUM")
+CHARGING_CURRENT_AMPERES: Final = (5, 10, 13, 32)
+
 CHARGE_MODES: Final = (
     "MANUAL",
     "TIMER",
@@ -143,6 +160,7 @@ SERVICE_START_ACTIVE_VENTILATION: Final = "start_active_ventilation"
 SERVICE_STOP_ACTIVE_VENTILATION: Final = "stop_active_ventilation"
 SERVICE_SET_CHARGING_LIMIT: Final = "set_charging_limit"
 SERVICE_SET_CHARGE_MODE: Final = "set_charge_mode"
+SERVICE_SET_CHARGING_CURRENT: Final = "set_charging_current"
 SERVICE_UPDATE_CHARGING_PROFILE: Final = "update_charging_profile"
 
 ATTR_VIN: Final = "vin"
@@ -153,6 +171,8 @@ ATTR_START_MODE: Final = "start_mode"
 ATTR_SPIN: Final = "spin"
 ATTR_TARGET_SOC: Final = "target_soc"
 ATTR_CHARGE_MODE: Final = "charge_mode"
+ATTR_CHARGING_CURRENT: Final = "charging_current"
+ATTR_MAX_CURRENT_AMPERE: Final = "max_current_ampere"
 ATTR_PROFILE_ID: Final = "profile_id"
 ATTR_MAX_CHARGING_CURRENT: Final = "max_charging_current"
 ATTR_AUTO_UNLOCK_PLUG: Final = "auto_unlock_plug"

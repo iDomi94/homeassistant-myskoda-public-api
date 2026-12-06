@@ -2,7 +2,7 @@
 
 The whole contract is documented at
 https://public.api.connect.skoda-auto.cz/docs -- this module deliberately keeps
-the payloads as plain dictionaries. The contract (1.2.0 at the time of writing)
+the payloads as plain dictionaries. The contract (1.3.0 at the time of writing)
 explicitly allows new fields and enum values to be added; passing the raw
 payload through means new data shows up as entity attributes without a code
 change.
@@ -196,6 +196,17 @@ class VehicleData:
         reported = set(self.error_types)
         return any(t in reported for t in types)
 
+    def _operation_entries(self) -> dict[str, dict[str, Any]] | None:
+        """Return the raw ``operations`` entries by name, or ``None`` if absent."""
+        raw = self.raw.get("operations")
+        if not isinstance(raw, list):
+            return None
+        return {
+            item["name"]: item
+            for item in raw
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        }
+
     @property
     def operations(self) -> dict[str, frozenset[str]] | None:
         """Remote operations the vehicle supports, with their optional fields.
@@ -206,20 +217,26 @@ class VehicleData:
         ``OPERATIONS_UNAVAILABLE`` -- and callers must not read that as "no
         operation is supported".
         """
-        raw = self.raw.get("operations")
-        if not isinstance(raw, list):
+        entries = self._operation_entries()
+        if entries is None:
             return None
         result: dict[str, frozenset[str]] = {}
-        for item in raw:
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-                continue
+        for name, item in entries.items():
             params = item.get("vehicleDependentParameters")
-            result[item["name"]] = frozenset(
+            result[name] = frozenset(
                 p["name"]
                 for p in (params if isinstance(params, list) else [])
                 if isinstance(p, dict) and isinstance(p.get("name"), str)
             )
         return result
+
+    def requires_spin(self, operation: str) -> bool | None:
+        """Whether an operation needs the S-PIN (API 1.3.0); ``None`` if unknown."""
+        entries = self._operation_entries()
+        if entries is None or operation not in entries:
+            return None
+        value = entries[operation].get("requiresSpin")
+        return value if isinstance(value, bool) else None
 
     def supports_operation(self, name: str) -> bool | None:
         """Whether the vehicle supports an operation; ``None`` if unknown."""
@@ -353,6 +370,30 @@ class MySkodaPublicApi:
             json={"targetStateOfChargeInPercent": int(target_soc)},
         )
 
+    async def async_set_charging_current(
+        self,
+        vin: str,
+        *,
+        charging_current: str | None = None,
+        max_ampere: int | None = None,
+    ) -> None:
+        """Set the AC charging current.
+
+        Exactly one of ``charging_current`` (``REDUCED``/``MAXIMUM``) and
+        ``max_ampere`` must be given -- whichever the vehicle lists in the
+        ``vehicleDependentParameters`` of ``setChargingCurrent``.
+        """
+        if (charging_current is None) == (max_ampere is None):
+            raise ValueError("Pass exactly one of charging_current and max_ampere")
+        body: dict[str, Any] = (
+            {"chargingCurrent": charging_current}
+            if charging_current is not None
+            else {"maxChargingCurrentAmpere": int(max_ampere)}
+        )
+        await self._request(
+            "PUT", f"/api/v1/vehicles/{vin}/charging/current", json=body
+        )
+
     async def async_set_charge_mode(self, vin: str, charge_mode: str) -> None:
         """Change the charge mode, e.g. ``MANUAL`` or ``TIMER``."""
         await self._request(
@@ -408,14 +449,20 @@ class MySkodaPublicApi:
         self,
         vin: str,
         *,
-        spin: str,
+        spin: str | None,
         target_temperature: float | None = None,
         temperature_unit: str = "CELSIUS",
         duration_in_seconds: int | None = None,
         start_mode: str | None = None,
     ) -> None:
-        """Start auxiliary heating. The S-PIN is mandatory for this command."""
-        body: dict[str, Any] = {"spin": spin}
+        """Start auxiliary heating.
+
+        The S-PIN is mandatory today (``requiresSpin`` of the operation); it is
+        only left out when none is given.
+        """
+        body: dict[str, Any] = {}
+        if spin:
+            body["spin"] = spin
         if target_temperature is not None:
             body["targetTemperature"] = {
                 "value": target_temperature,

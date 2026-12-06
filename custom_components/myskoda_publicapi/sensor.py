@@ -768,7 +768,14 @@ VEHICLE_SENSORS: tuple[MySkodaSensorDescription, ...] = (
                 for name, params in sorted((state.data.operations or {}).items())
             }
             if state.data
-            else {}
+            else {},
+            "requires_spin": sorted(
+                name
+                for name in (state.data.operations or {})
+                if state.data.requires_spin(name)
+            )
+            if state.data
+            else [],
         },
         value_fn=lambda state: (
             len(state.data.operations)

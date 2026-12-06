@@ -290,3 +290,34 @@ update_charging_profile:
           step: 5
           unit_of_measurement: "%"
           mode: slider
+
+set_charging_current:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: myskoda_publicapi
+          multiple: true
+    vin:
+      required: false
+      example: TMBJB9NY5RF999999
+      selector:
+        text:
+    charging_current:
+      required: false
+      selector:
+        select:
+          translation_key: max_charging_current
+          options:
+            - reduced
+            - maximum
+    max_current_ampere:
+      required: false
+      selector:
+        select:
+          options:
+            - "5"
+            - "10"
+            - "13"
+            - "32"
