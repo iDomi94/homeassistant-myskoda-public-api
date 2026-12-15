@@ -233,11 +233,15 @@ class MySkodaChargingLimitNumber(MySkodaVehicleEntity, NumberEntity):
 
     entity_description: MySkodaVehicleNumberDescription
 
-    @property
-    def native_value(self) -> float | None:
-        """The limit the vehicle currently reports."""
+    def _reported_value(self, key: str = "value") -> float | None:
+        """Return the limit the vehicle currently reports."""
         value = self.get("charging.settings.targetStateOfChargeInPercent")
         return value if isinstance(value, (int, float)) else None
+
+    @property
+    def native_value(self) -> float | None:
+        """The requested limit until confirmed, then the reported one."""
+        return self._with_pending(self._reported_value())
 
     async def async_set_native_value(self, value: float) -> None:
         """Send the new limit to the vehicle."""
@@ -246,6 +250,7 @@ class MySkodaChargingLimitNumber(MySkodaVehicleEntity, NumberEntity):
             lambda: self.coordinator.api.async_set_charging_limit(self.vin, int(value)),
             "Setting the charging limit",
         )
+        self._set_pending(int(value))
 
 
 class MySkodaPollIntervalNumber(MySkodaHubEntity, NumberEntity):

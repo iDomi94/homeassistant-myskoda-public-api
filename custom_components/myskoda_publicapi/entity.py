@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, MANUFACTURER, PENDING_VALUE_TIMEOUT
 from .coordinator import MySkodaCoordinator, VehicleState
 from .utils import flatten, nested_get
 
@@ -55,6 +58,8 @@ class MySkodaVehicleEntity(CoordinatorEntity[MySkodaCoordinator]):
         self.vin = vin
         self.entity_description = description
         self._attr_unique_id = f"{vin}_{description.key}"
+        #: Requested values waiting for the vehicle, by key, with their deadline.
+        self._pending: dict[str, tuple[Any, datetime]] = {}
 
     @property
     def vehicle(self) -> VehicleState:
@@ -75,6 +80,53 @@ class MySkodaVehicleEntity(CoordinatorEntity[MySkodaCoordinator]):
     def available(self) -> bool:
         """Whether the vehicle has usable data."""
         return super().available and self.vehicle.available
+
+    # ------------------------------------------------------------------
+    # Pending values
+    #
+    # A command is answered with ``202 Accepted``; the vehicle applies it and
+    # reports the new value only a minute or two later. Without help the
+    # entity would jump back to the old value until then, which looks as if
+    # the change had failed. Entities that change a setting therefore show
+    # the requested value until the vehicle reports it, or until
+    # ``PENDING_VALUE_TIMEOUT`` passes -- then the reported value wins again,
+    # so a command the vehicle never applied does not stick.
+    # ------------------------------------------------------------------
+
+    def _reported_value(self, key: str = "value") -> Any:
+        """Return the value the vehicle reports for ``key``.
+
+        Overridden by entities that use pending values.
+        """
+        return None
+
+    def _pending_entry(self, key: str) -> tuple[Any, datetime] | None:
+        """Return the pending value for ``key`` if it has not expired."""
+        entry = self._pending.get(key)
+        if entry is None or dt_util.utcnow() >= entry[1]:
+            return None
+        return entry
+
+    @callback
+    def _set_pending(self, value: Any, key: str = "value") -> None:
+        """Show ``value`` until the vehicle confirms it or the timeout passes."""
+        self._pending[key] = (value, dt_util.utcnow() + PENDING_VALUE_TIMEOUT)
+        self.async_write_ha_state()
+
+    def _with_pending(self, reported: Any, key: str = "value") -> Any:
+        """Return the pending value for ``key`` while it waits, else ``reported``."""
+        if (entry := self._pending_entry(key)) is not None and reported != entry[0]:
+            return entry[0]
+        return reported
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Drop pending values once confirmed or expired, then write state."""
+        for key in list(self._pending):
+            entry = self._pending_entry(key)
+            if entry is None or self._reported_value(key) == entry[0]:
+                del self._pending[key]
+        super()._handle_coordinator_update()
 
     @property
     def device_info(self) -> DeviceInfo:

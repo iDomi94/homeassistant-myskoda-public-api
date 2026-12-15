@@ -145,10 +145,14 @@ class MySkodaSwitch(MySkodaVehicleEntity, SwitchEntity):
 
     entity_description: MySkodaSwitchDescription
 
+    def _reported_value(self, key: str = "value") -> bool | None:
+        """Return whether the vehicle reports the operation as running."""
+        return self.entity_description.value_fn(self.vehicle)
+
     @property
     def is_on(self) -> bool | None:
-        """Whether the operation is currently running."""
-        return self.entity_description.value_fn(self.vehicle)
+        """The requested state until confirmed, then the reported one."""
+        return self._with_pending(self._reported_value())
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Start the operation."""
@@ -158,6 +162,7 @@ class MySkodaSwitch(MySkodaVehicleEntity, SwitchEntity):
             lambda: description.turn_on_fn(self.coordinator, self.vin),
             f"Starting {description.operation.lower()}",
         )
+        self._set_pending(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop the operation."""
@@ -167,6 +172,7 @@ class MySkodaSwitch(MySkodaVehicleEntity, SwitchEntity):
             lambda: description.turn_off_fn(self.coordinator, self.vin),
             f"Stopping {description.operation.lower()}",
         )
+        self._set_pending(False)
 
 
 _WITHOUT_EXTERNAL_POWER = MySkodaSwitchDescription(
