@@ -233,7 +233,7 @@ class MySkodaChargingLimitNumber(MySkodaVehicleEntity, NumberEntity):
 
     entity_description: MySkodaVehicleNumberDescription
 
-    def _reported_value(self) -> float | None:
+    def _reported_value(self, key: str = "value") -> float | None:
         """Return the limit the vehicle currently reports."""
         value = self.get("charging.settings.targetStateOfChargeInPercent")
         return value if isinstance(value, (int, float)) else None

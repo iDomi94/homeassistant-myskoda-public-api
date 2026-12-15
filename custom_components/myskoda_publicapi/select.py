@@ -232,7 +232,7 @@ class MySkodaChargeModeSelect(MySkodaVehicleEntity, SelectEntity):
         narrowed = [mode for mode in documented if mode in offered]
         return narrowed or list(documented)
 
-    def _reported_value(self) -> str | None:
+    def _reported_value(self, key: str = "value") -> str | None:
         """Return the mode the vehicle currently reports."""
         mode = clean_value(self.get("charging.settings.preferredChargeMode"))
         if mode is None:
@@ -270,7 +270,7 @@ class MySkodaChargingCurrentSelect(MySkodaVehicleEntity, SelectEntity):
             return False
         return super().available
 
-    def _reported_value(self) -> str | None:
+    def _reported_value(self, key: str = "value") -> str | None:
         """Return the current the vehicle reports."""
         value = clean_value(self.get(self.entity_description.value_path))
         if value is None:

@@ -135,13 +135,34 @@ class MySkodaClimateBase(MySkodaVehicleEntity, ClimateEntity):
         reported = self.get(f"{self.temperature_path}.unit")
         return TEMPERATURE_UNITS.get(str(reported), UnitOfTemperature.CELSIUS)
 
+    def _reported_value(self, key: str = "value") -> Any:
+        """Return what the vehicle reports for the mode or the target."""
+        if key == "hvac_mode":
+            return self._reported_hvac_mode()
+        if key == "temperature":
+            reported = self.get(f"{self.temperature_path}.value")
+            return float(reported) if isinstance(reported, (int, float)) else None
+        return None
+
+    def _reported_hvac_mode(self) -> HVACMode | None:
+        """Return the mode the vehicle reports."""
+        raise NotImplementedError
+
+    @property
+    def hvac_mode(self) -> HVACMode | None:
+        """The requested mode until confirmed, then the reported one."""
+        return self._with_pending(self._reported_hvac_mode(), "hvac_mode")
+
     @property
     def target_temperature(self) -> float | None:
-        """Prefer the vehicle's own target, falling back to what we will send."""
-        reported = self.get(f"{self.temperature_path}.value")
-        if isinstance(reported, (int, float)):
-            return float(reported)
-        return self.coordinator_settings.target_temperature
+        """Prefer the vehicle's own target, falling back to what we will send.
+
+        A target just set shows until the vehicle reports it.
+        """
+        reported = self._reported_value("temperature")
+        if reported is None:
+            reported = self.coordinator_settings.target_temperature
+        return self._with_pending(reported, "temperature")
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Store the new target, and re-issue the command if it is running.
@@ -154,7 +175,7 @@ class MySkodaClimateBase(MySkodaVehicleEntity, ClimateEntity):
         if temperature is None:
             return
         self.coordinator_settings.target_temperature = float(temperature)
-        self.async_write_ha_state()
+        self._set_pending(float(temperature), "temperature")
         # Only re-issue while it is known to be running. An unreported state
         # must not be read as "on", or moving the slider would start the
         # vehicle's climate control by itself.
@@ -193,8 +214,7 @@ class MySkodaAirConditioning(MySkodaClimateBase):
         | ClimateEntityFeature.TURN_OFF
     )
 
-    @property
-    def hvac_mode(self) -> HVACMode | None:
+    def _reported_hvac_mode(self) -> HVACMode | None:
         """Whether air conditioning is currently running."""
         state = clean_value(self.get("airConditioning.state"))
         if state is None:
@@ -227,6 +247,7 @@ class MySkodaAirConditioning(MySkodaClimateBase):
             lambda: async_start_air_conditioning(self.coordinator, self.vin),
             "Starting air conditioning",
         )
+        self._set_pending(HVACMode.HEAT_COOL, "hvac_mode")
 
     async def _async_stop(self) -> None:
         """Stop air conditioning."""
@@ -235,6 +256,7 @@ class MySkodaAirConditioning(MySkodaClimateBase):
             lambda: self.coordinator.api.async_stop_air_conditioning(self.vin),
             "Stopping air conditioning",
         )
+        self._set_pending(HVACMode.OFF, "hvac_mode")
 
 
 class MySkodaAuxiliaryHeating(MySkodaClimateBase):
@@ -267,8 +289,7 @@ class MySkodaAuxiliaryHeating(MySkodaClimateBase):
             return [PRESET_HEATING, PRESET_VENTILATION]
         return None
 
-    @property
-    def hvac_mode(self) -> HVACMode | None:
+    def _reported_hvac_mode(self) -> HVACMode | None:
         """Whether auxiliary heating is currently running."""
         state = clean_value(self.get("auxiliaryHeating.state"))
         if state is None:
@@ -317,6 +338,7 @@ class MySkodaAuxiliaryHeating(MySkodaClimateBase):
             lambda: async_start_auxiliary_heating(self.coordinator, self.vin),
             "Starting auxiliary heating",
         )
+        self._set_pending(HVACMode.HEAT, "hvac_mode")
 
     async def _async_stop(self) -> None:
         """Stop auxiliary heating."""
@@ -325,3 +347,4 @@ class MySkodaAuxiliaryHeating(MySkodaClimateBase):
             lambda: self.coordinator.api.async_stop_auxiliary_heating(self.vin),
             "Stopping auxiliary heating",
         )
+        self._set_pending(HVACMode.OFF, "hvac_mode")

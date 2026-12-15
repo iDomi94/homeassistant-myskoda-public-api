@@ -166,7 +166,8 @@ delivers the corresponding data section — a diesel gets no charging entities, 
 fuel entities. When the vehicle reports its supported remote operations (`operations`,
 since API 1.2.0), switches, buttons, and settings are only created for the listed ones.
 
-Settings sent to the vehicle (charging current, charge mode, charging limit) show the new
+Everything sent to the vehicle (charging current, charge mode, charging limit, charging,
+air conditioning, auxiliary heating, ventilation and target temperature) shows the new
 value right away, even though the vehicle confirms it only a minute or two later. If it
 does not report the value within 5 minutes, the reported value applies again.
 

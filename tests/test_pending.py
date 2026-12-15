@@ -111,3 +111,50 @@ async def test_charging_limit_shows_requested_value(hass: HomeAssistant, api) ->
 
     await poll(hass, entry, api, payload("MAXIMUM"))
     assert float(hass.states.get(number).state) == target
+
+
+async def test_switch_shows_requested_state_until_confirmed(
+    hass: HomeAssistant, api
+) -> None:
+    """The charging switch stays off after a stop until the vehicle reports it."""
+    entry = await setup_with(hass, api, payload("MAXIMUM"), options=OPTIONS)
+    switch = "switch.my_enyaq_charging"
+    assert hass.states.get(switch).state == "on"
+
+    api.post(url("charging/stop"), status=HTTPStatus.ACCEPTED)
+    await hass.services.async_call(
+        "switch", "turn_off", {ATTR_ENTITY_ID: switch}, blocking=True
+    )
+    assert hass.states.get(switch).state == "off"
+
+    await poll(hass, entry, api, payload("MAXIMUM"))
+    assert hass.states.get(switch).state == "off"
+
+
+async def test_climate_shows_requested_mode_and_target(
+    hass: HomeAssistant, api
+) -> None:
+    """Stopping and a new target both show before the vehicle reports them."""
+    entry = await setup_with(hass, api, payload("MAXIMUM"), options=OPTIONS)
+    climate = "climate.my_enyaq_air_conditioning"
+    assert hass.states.get(climate).state == "heat_cool"
+
+    api.post(url("air-conditioning/start"), status=HTTPStatus.ACCEPTED)
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {ATTR_ENTITY_ID: climate, "temperature": 19.5},
+        blocking=True,
+    )
+    assert hass.states.get(climate).attributes["temperature"] == 19.5
+
+    api.post(url("air-conditioning/stop"), status=HTTPStatus.ACCEPTED)
+    await hass.services.async_call(
+        "climate", "turn_off", {ATTR_ENTITY_ID: climate}, blocking=True
+    )
+    assert hass.states.get(climate).state == "off"
+
+    await poll(hass, entry, api, payload("MAXIMUM"))
+    state = hass.states.get(climate)
+    assert state.state == "off"
+    assert state.attributes["temperature"] == 19.5

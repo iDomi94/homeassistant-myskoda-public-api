@@ -58,8 +58,8 @@ class MySkodaVehicleEntity(CoordinatorEntity[MySkodaCoordinator]):
         self.vin = vin
         self.entity_description = description
         self._attr_unique_id = f"{vin}_{description.key}"
-        self._pending_value: Any = None
-        self._pending_until: datetime | None = None
+        #: Requested values waiting for the vehicle, by key, with their deadline.
+        self._pending: dict[str, tuple[Any, datetime]] = {}
 
     @property
     def vehicle(self) -> VehicleState:
@@ -93,37 +93,39 @@ class MySkodaVehicleEntity(CoordinatorEntity[MySkodaCoordinator]):
     # so a command the vehicle never applied does not stick.
     # ------------------------------------------------------------------
 
-    def _reported_value(self) -> Any:
-        """Return the value the vehicle reports; overridden by entities that use it."""
+    def _reported_value(self, key: str = "value") -> Any:
+        """Return the value the vehicle reports for ``key``.
+
+        Overridden by entities that use pending values.
+        """
         return None
 
-    def _pending_active(self) -> bool:
-        """Whether a requested value is still waiting for confirmation."""
-        return (
-            self._pending_until is not None and dt_util.utcnow() < self._pending_until
-        )
+    def _pending_entry(self, key: str) -> tuple[Any, datetime] | None:
+        """Return the pending value for ``key`` if it has not expired."""
+        entry = self._pending.get(key)
+        if entry is None or dt_util.utcnow() >= entry[1]:
+            return None
+        return entry
 
     @callback
-    def _set_pending(self, value: Any) -> None:
+    def _set_pending(self, value: Any, key: str = "value") -> None:
         """Show ``value`` until the vehicle confirms it or the timeout passes."""
-        self._pending_value = value
-        self._pending_until = dt_util.utcnow() + PENDING_VALUE_TIMEOUT
+        self._pending[key] = (value, dt_util.utcnow() + PENDING_VALUE_TIMEOUT)
         self.async_write_ha_state()
 
-    def _with_pending(self, reported: Any) -> Any:
-        """Return the pending value while it waits, else ``reported``."""
-        if self._pending_active() and reported != self._pending_value:
-            return self._pending_value
+    def _with_pending(self, reported: Any, key: str = "value") -> Any:
+        """Return the pending value for ``key`` while it waits, else ``reported``."""
+        if (entry := self._pending_entry(key)) is not None and reported != entry[0]:
+            return entry[0]
         return reported
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Drop the pending value once confirmed or expired, then write state."""
-        if self._pending_until is not None and (
-            not self._pending_active() or self._reported_value() == self._pending_value
-        ):
-            self._pending_value = None
-            self._pending_until = None
+        """Drop pending values once confirmed or expired, then write state."""
+        for key in list(self._pending):
+            entry = self._pending_entry(key)
+            if entry is None or self._reported_value(key) == entry[0]:
+                del self._pending[key]
         super()._handle_coordinator_update()
 
     @property
