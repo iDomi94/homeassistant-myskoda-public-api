@@ -232,14 +232,18 @@ class MySkodaChargeModeSelect(MySkodaVehicleEntity, SelectEntity):
         narrowed = [mode for mode in documented if mode in offered]
         return narrowed or list(documented)
 
-    @property
-    def current_option(self) -> str | None:
-        """The mode the vehicle currently reports."""
+    def _reported_value(self) -> str | None:
+        """Return the mode the vehicle currently reports."""
         mode = clean_value(self.get("charging.settings.preferredChargeMode"))
         if mode is None:
             return None
         normalised = str(mode).lower()
         return normalised if normalised in self.options else None
+
+    @property
+    def current_option(self) -> str | None:
+        """The requested mode until confirmed, then the reported one."""
+        return self._with_pending(self._reported_value())
 
     async def async_select_option(self, option: str) -> None:
         """Send the new charge mode to the vehicle."""
@@ -250,6 +254,7 @@ class MySkodaChargeModeSelect(MySkodaVehicleEntity, SelectEntity):
             ),
             "Changing the charge mode",
         )
+        self._set_pending(option)
 
 
 class MySkodaChargingCurrentSelect(MySkodaVehicleEntity, SelectEntity):
@@ -265,14 +270,18 @@ class MySkodaChargingCurrentSelect(MySkodaVehicleEntity, SelectEntity):
             return False
         return super().available
 
-    @property
-    def current_option(self) -> str | None:
-        """The current the vehicle reports."""
+    def _reported_value(self) -> str | None:
+        """Return the current the vehicle reports."""
         value = clean_value(self.get(self.entity_description.value_path))
         if value is None:
             return None
         normalised = str(value).lower()
         return normalised if normalised in (self.options or []) else None
+
+    @property
+    def current_option(self) -> str | None:
+        """The requested current until confirmed, then the reported one."""
+        return self._with_pending(self._reported_value())
 
     async def async_select_option(self, option: str) -> None:
         """Send the new charging current to the vehicle."""
@@ -282,3 +291,4 @@ class MySkodaChargingCurrentSelect(MySkodaVehicleEntity, SelectEntity):
             lambda: self.coordinator.api.async_set_charging_current(self.vin, **kwargs),
             "Setting the charging current",
         )
+        self._set_pending(option)

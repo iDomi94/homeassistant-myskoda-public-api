@@ -168,6 +168,11 @@ Datenbereich überhaupt liefert — ein Diesel bekommt keine Lade-Entitäten, ei
 Tank-Entitäten. Meldet das Fahrzeug seine unterstützten Fernbefehle (`operations`, ab API
 1.2.0), entstehen Schalter, Knöpfe und Einstellungen nur für die dort gelisteten Befehle.
 
+Einstellungen, die ans Fahrzeug gehen (Ladestrom, Lademodus, Ladelimit), zeigen nach dem
+Umschalten sofort den neuen Wert, auch wenn das Fahrzeug ihn erst ein bis zwei Minuten
+später bestätigt. Meldet es den Wert nicht innerhalb von 5 Minuten, gilt wieder der
+gemeldete Wert.
+
 **An jeder Entität hängt der komplette Rohdaten-Abschnitt als Attribut.** Alles, wofür es
 keine eigene Entität gibt — und alles, was Škoda künftig ergänzt — ist damit ohne
 Codeänderung in Home Assistant verfügbar.

@@ -166,6 +166,10 @@ delivers the corresponding data section — a diesel gets no charging entities, 
 fuel entities. When the vehicle reports its supported remote operations (`operations`,
 since API 1.2.0), switches, buttons, and settings are only created for the listed ones.
 
+Settings sent to the vehicle (charging current, charge mode, charging limit) show the new
+value right away, even though the vehicle confirms it only a minute or two later. If it
+does not report the value within 5 minutes, the reported value applies again.
+
 **Every entity carries the complete raw data section as an attribute.** Everything without
 a dedicated entity — and everything Škoda adds in the future — is therefore
 available in Home Assistant without a code change.

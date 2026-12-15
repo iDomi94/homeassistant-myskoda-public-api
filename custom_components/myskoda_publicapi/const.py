@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "myskoda_publicapi"
@@ -105,6 +106,9 @@ RATE_LIMIT_RESERVE: Final = 10
 DEFAULT_REFRESH_AFTER_COMMAND: Final = True
 #: Vehicles answer a command asynchronously; give them a moment before polling.
 REFRESH_AFTER_COMMAND_DELAY: Final = 30
+#: How long a setting sent to the vehicle is shown before it is confirmed.
+#: The vehicle usually reports a new setting within one to two minutes.
+PENDING_VALUE_TIMEOUT: Final = timedelta(minutes=5)
 #: Never spend the last few requests of the quota on an automatic refresh.
 REFRESH_AFTER_COMMAND_MIN_QUOTA: Final = 3
 
